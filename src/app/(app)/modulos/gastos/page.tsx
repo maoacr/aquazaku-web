@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation'
 import { Libro } from '@/components/gastos/libro'
 import {
   CargarSaldoInicial,
@@ -8,8 +9,9 @@ import {
 import { PorTipo } from '@/components/gastos/por-tipo'
 import { RegistrarGasto } from '@/components/gastos/registrar-gasto'
 import { Saldos } from '@/components/gastos/saldos'
+import { Trasladar } from '@/components/gastos/trasladar'
 import { SelloDeHora } from '@/components/ui/sello-de-hora'
-import { apiServerFetch } from '@/lib/api-server'
+import { apiServerFetch, getServerUser } from '@/lib/api-server'
 import type {
   CuentaConSaldo,
   GastoPorTipo,
@@ -35,6 +37,19 @@ import { siPuedeVerlo } from '@/lib/permiso-opcional'
  * mueve el inventario en la misma transacción. Registrarlos también como gasto
  * contaría el mes dos veces, y por eso el tipo de gasto directamente no existe
  * en `api/` (RN-GAS-07).
+ *
+ * ── Qué ve cada rol (S5, D3) ───────────────────────────────────────────────────────
+ *
+ * Cada control se muestra por el PERMISO que exige su ruta en `api/`, tomado de
+ * `/auth/me` —no por el nombre del rol—: así la pantalla no copia la matriz y
+ * los roles se suman (RN-ACC-01). El `admin` lo ve todo; el `contador` solo
+ * tiene `ver`, así que no ve ni un botón; el `pos` tiene `gastos:crear` y
+ * registra pagos. Que el `pos` vea SOLO la caja menor no se decide acá: `api/`
+ * ya le devuelve las cuentas, el libro y el por-tipo recortados (D1). El
+ * `seller` no tiene nada de M17: `/cuentas` responde 403 y llega al error
+ * boundary, como en las demás pantallas sin acceso.
+ *
+ * Ocultar es cosmética (RN-ACC-02): la barrera es el 403 de cada endpoint.
  */
 export default async function GastosPage() {
   /*
@@ -47,7 +62,8 @@ export default async function GastosPage() {
    */
   const hoy = hoyEnLaPlanta()
 
-  const [cuentas, movimientos, porTipo, proveedores, saldosIniciales] = await Promise.all([
+  const [usuario, cuentas, movimientos, porTipo, proveedores, saldosIniciales] = await Promise.all([
+    getServerUser(),
     apiServerFetch<CuentaConSaldo[]>('/cuentas?incluirInactivas=si'),
     apiServerFetch<MovimientoDeDinero[]>('/gastos/movimientos?incluirAnulados=si'),
     apiServerFetch<GastoPorTipo[]>('/gastos/por-tipo'),
@@ -68,6 +84,13 @@ export default async function GastosPage() {
      */
     apiServerFetch<MovimientoDeDinero[]>('/gastos/movimientos?tipo=saldo_inicial'),
   ])
+
+  if (!usuario) redirect('/login')
+
+  const puede = (permiso: string) => usuario.permisos.includes(permiso)
+  const puedePagar = puede('gastos:crear')
+  const puedeRegistrar = puede('gastos:registrar')
+  const puedeTrasladar = puede('gastos:trasladar')
 
   const conSaldoInicial = new Set(saldosIniciales.map((m) => m.cuentaId))
   const sinSaldoInicial = cuentas.filter((c) => !conSaldoInicial.has(c.id)).map((c) => c.id)
@@ -90,8 +113,16 @@ export default async function GastosPage() {
         tarjeta de por medio rompe ese gesto.
       */}
       <section className="grid gap-3">
-        <Saldos cuentas={cuentas} />
-        <RegistrarGasto cuentas={cuentas} proveedores={proveedores ?? []} hoy={hoy} />
+        <Saldos cuentas={cuentas} puedeCargarSaldoInicial={puedeRegistrar} />
+        {puedePagar ? (
+          <RegistrarGasto
+            cuentas={cuentas}
+            proveedores={proveedores ?? []}
+            hoy={hoy}
+            puedeCargarSaldoInicial={puedeRegistrar}
+          />
+        ) : null}
+        {puedeTrasladar ? <Trasladar cuentas={cuentas} hoy={hoy} /> : null}
       </section>
 
       <section className="aq-tarjeta grid gap-3 p-5">
@@ -111,17 +142,29 @@ export default async function GastosPage() {
           {movimientos.length === 1 ? '1 movimiento' : `${movimientos.length} movimientos`}
         </h2>
 
-        <Libro movimientos={movimientos} />
+        <Libro
+          movimientos={movimientos}
+          cuentas={cuentas}
+          puedeAnular={puede('gastos:anular')}
+          puedeAnularTraslados={puedeTrasladar}
+        />
         <SelloDeHora leidoEn={leidoEn} />
       </section>
 
-      <RegistrarIngreso cuentas={cuentas} hoy={hoy} />
+      {puedeRegistrar ? (
+        <>
+          <RegistrarIngreso cuentas={cuentas} hoy={hoy} />
+          <CargarSaldoInicial cuentas={cuentas} sinSaldoInicial={sinSaldoInicial} hoy={hoy} />
+        </>
+      ) : null}
 
-      <CargarSaldoInicial cuentas={cuentas} sinSaldoInicial={sinSaldoInicial} hoy={hoy} />
+      {/*
+        La lista de bancarias existe para darlas de baja; los saldos ya se ven
+        arriba. Sin ese permiso sería la misma tarjeta dos veces.
+      */}
+      {puede('cuentas:desactivar') ? <CuentasBancarias cuentas={cuentas} /> : null}
 
-      <CuentasBancarias cuentas={cuentas} />
-
-      <CrearCuentaBancaria />
+      {puede('cuentas:crear') ? <CrearCuentaBancaria /> : null}
     </div>
   )
 }

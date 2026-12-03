@@ -37,6 +37,8 @@ describe('computeVisibleModules()', () => {
       'proveedores',
       // M11: extracto y cartera. `reportes:financieros` — la plata del negocio.
       'reportes',
+      // M17 tramo 2: ve cuentas, libro y arqueos; no registra.
+      'gastos',
       'auditoria',
     ])
   })
@@ -85,6 +87,8 @@ describe('computeVisibleModules()', () => {
       // M9: recibe la mercadería, así que registra la compra. Dar de alta un
       // proveedor NO: eso es una decisión del negocio, no del mostrador.
       'proveedores',
+      // M17 tramo 2: solo la caja menor — gastos chicos y su arqueo.
+      'gastos',
     ])
   })
 

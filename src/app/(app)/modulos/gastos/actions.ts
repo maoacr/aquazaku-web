@@ -137,6 +137,56 @@ export async function anularMovimientoAction(
   )
 }
 
+/** El monto de un traslado sale de su pata de salida: las dos son iguales. */
+function montoDelTraslado(r: Record<string, unknown>): string {
+  return pesos(String((r.salida as { monto?: unknown } | undefined)?.monto ?? ''))
+}
+
+/**
+ * Mover plata de una cuenta a otra — S2, D2.
+ *
+ * Viajan exactamente los cinco campos de `esquemaDeTraslado` en `api/`. Que el
+ * origen tenga saldo, que las dos estén activas y que no sean la misma lo
+ * decide `api/`, y su mensaje pasa tal cual.
+ */
+export async function trasladarAction(
+  _previo: EstadoDeFormulario,
+  formData: FormData,
+): Promise<EstadoDeFormulario> {
+  return enviar(
+    '/gastos/traslados',
+    {
+      cuentaOrigenId: String(formData.get('cuentaOrigenId') ?? ''),
+      cuentaDestinoId: String(formData.get('cuentaDestinoId') ?? ''),
+      monto: String(formData.get('monto') ?? ''),
+      ocurridoEl: String(formData.get('ocurridoEl') ?? ''),
+      concepto: String(formData.get('concepto') ?? ''),
+    },
+    'No pudimos hacer el traslado.',
+    (r) => `Traslado de ${montoDelTraslado(r)} registrado.`,
+  )
+}
+
+/**
+ * Anular un traslado ENTERO — las dos patas juntas, con un solo motivo.
+ *
+ * Una pata sola no se anula por `/gastos/movimientos/:id/anulacion`: `api/` lo
+ * rechaza con 409, porque haría aparecer o desaparecer plata.
+ */
+export async function anularTrasladoAction(
+  _previo: EstadoDeFormulario,
+  formData: FormData,
+): Promise<EstadoDeFormulario> {
+  const id = String(formData.get('trasladoId') ?? '')
+
+  return enviar(
+    `/gastos/traslados/${id}/anulacion`,
+    { motivo: String(formData.get('motivo') ?? '') },
+    'No pudimos anular el traslado.',
+    (r) => `Traslado de ${montoDelTraslado(r)} anulado.`,
+  )
+}
+
 /** Dar de alta una cuenta bancaria. Las dos cajas ya existen y son únicas. */
 export async function crearCuentaBancariaAction(
   _previo: EstadoDeFormulario,

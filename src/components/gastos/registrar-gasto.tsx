@@ -35,11 +35,14 @@ export function RegistrarGasto({
   cuentas,
   proveedores,
   hoy,
+  puedeCargarSaldoInicial = true,
 }: {
   cuentas: CuentaConSaldo[]
   proveedores: Proveedor[]
   /** La fecha de la PLANTA, calculada en el servidor. */
   hoy: string
+  /** Sin `gastos:registrar` el formulario del saldo inicial no está abajo (D3). */
+  puedeCargarSaldoInicial?: boolean
 }) {
   const [abierto, setAbierto] = useState(false)
   const conSaldo = cuentas.filter((c) => c.activa && aCentavos(c.saldo) > 0)
@@ -65,8 +68,9 @@ export function RegistrarGasto({
       */}
       {conSaldo.length === 0 ? (
         <p className="text-[13px] text-tenue">
-          Ninguna cuenta tiene saldo todavía, así que no hay de dónde salga la plata. Cargue el
-          saldo inicial de la caja —abajo, en «La plata que ya había»— y el botón se habilita.
+          {puedeCargarSaldoInicial
+            ? 'Ninguna cuenta tiene saldo todavía, así que no hay de dónde salga la plata. Cargue el saldo inicial de la caja —abajo, en «La plata que ya había»— y el botón se habilita.'
+            : 'La caja no tiene saldo, así que no hay de dónde salga la plata. Pídale a un administrador que le pase plata o cargue el saldo inicial.'}
         </p>
       ) : null}
 

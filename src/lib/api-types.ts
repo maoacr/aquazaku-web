@@ -1047,7 +1047,7 @@ export type TipoDeIngreso =
 
 export type TipoDeCuentaDeDinero = 'caja_menor' | 'caja_mayor' | 'banco'
 
-/** Los tipos que el tramo 1 sabe escribir. Traslados y arqueos son el tramo 2. */
+/** Los tipos del libro. Los traslados escriben dos patas; los arqueos aún no se escriben. */
 export type TipoDeMovimientoDeDinero =
   | 'saldo_inicial'
   | 'ingreso'
@@ -1095,9 +1095,24 @@ export interface MovimientoDeDinero {
   proveedor: string | null
   beneficiario: string | null
   numeroDeFactura: string | null
+  /** Agrupa las dos patas de un traslado. `null` si no es un traslado — S2. */
+  trasladoId: string | null
+  /** La cuenta del otro lado del traslado. `null` si no es un traslado. */
+  cuentaContraparteId: string | null
   anulado: boolean
   motivoAnulacion: string | null
   createdAt: string
+}
+
+/**
+ * Lo que devuelve `POST /gastos/traslados` y su anulación: el id y las dos
+ * patas. Las patas son las filas de la base, sin el nombre de la cuenta ni el
+ * `efecto` que sí trae el libro — por eso no son `MovimientoDeDinero`.
+ */
+export interface Traslado {
+  trasladoId: string
+  salida: { id: string; cuentaId: string; monto: string }
+  entrada: { id: string; cuentaId: string; monto: string }
 }
 
 /** En qué se gastó la plata del período. */

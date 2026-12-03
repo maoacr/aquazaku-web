@@ -1,4 +1,6 @@
 import { redirect } from 'next/navigation'
+import { Arquear } from '@/components/gastos/arquear'
+import { Arqueos } from '@/components/gastos/arqueos'
 import { Libro } from '@/components/gastos/libro'
 import {
   CargarSaldoInicial,
@@ -13,6 +15,7 @@ import { Trasladar } from '@/components/gastos/trasladar'
 import { SelloDeHora } from '@/components/ui/sello-de-hora'
 import { apiServerFetch, getServerUser } from '@/lib/api-server'
 import type {
+  Arqueo,
   CuentaConSaldo,
   GastoPorTipo,
   MovimientoDeDinero,
@@ -50,6 +53,10 @@ import { siPuedeVerlo } from '@/lib/permiso-opcional'
  * boundary, como en las demás pantallas sin acceso.
  *
  * Ocultar es cosmética (RN-ACC-02): la barrera es el 403 de cada endpoint.
+ *
+ * Los arqueos (S3, D4) siguen la misma regla: `arqueos:crear` muestra el botón
+ * de arquear (el `pos` solo recibe su caja menor), `arqueos:ver` la lista y
+ * `arqueos:aprobar` —solo admin— los botones de aprobar y rechazar.
  */
 export default async function GastosPage() {
   /*
@@ -62,7 +69,8 @@ export default async function GastosPage() {
    */
   const hoy = hoyEnLaPlanta()
 
-  const [usuario, cuentas, movimientos, porTipo, proveedores, saldosIniciales] = await Promise.all([
+  const [usuario, cuentas, movimientos, porTipo, proveedores, saldosIniciales, arqueos] =
+    await Promise.all([
     getServerUser(),
     apiServerFetch<CuentaConSaldo[]>('/cuentas?incluirInactivas=si'),
     apiServerFetch<MovimientoDeDinero[]>('/gastos/movimientos?incluirAnulados=si'),
@@ -83,6 +91,11 @@ export default async function GastosPage() {
      * quedado en cero después de gastar todo.
      */
     apiServerFetch<MovimientoDeDinero[]>('/gastos/movimientos?tipo=saldo_inicial'),
+    /*
+     * Los arqueos, si el rol los puede ver. Igual que los proveedores: el 403
+     * de `api/` decide, no una copia de la matriz.
+     */
+    siPuedeVerlo(apiServerFetch<Arqueo[]>('/arqueos')),
   ])
 
   if (!usuario) redirect('/login')
@@ -123,6 +136,7 @@ export default async function GastosPage() {
           />
         ) : null}
         {puedeTrasladar ? <Trasladar cuentas={cuentas} hoy={hoy} /> : null}
+        {puede('arqueos:crear') ? <Arquear cuentas={cuentas} hoy={hoy} /> : null}
       </section>
 
       <section className="aq-tarjeta grid gap-3 p-5">
@@ -150,6 +164,20 @@ export default async function GastosPage() {
         />
         <SelloDeHora leidoEn={leidoEn} />
       </section>
+
+      {arqueos ? (
+        <section className="grid gap-3">
+          <div>
+            <h2 className="aq-titulo-tarjeta text-principal">Arqueos de caja</h2>
+            <p className="mt-1 text-[13px] text-tenue">
+              Lo que se contó en cada caja contra lo que decía el libro. Una diferencia no
+              ajusta el libro hasta que un administrador la aprueba.
+            </p>
+          </div>
+
+          <Arqueos arqueos={arqueos} puedeAprobar={puede('arqueos:aprobar')} />
+        </section>
+      ) : null}
 
       {puedeRegistrar ? (
         <>

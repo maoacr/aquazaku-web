@@ -41,6 +41,10 @@ const INICIAL: EstadoDeFormulario = {}
  * se muestra: un botón de más es una invitación a un 403. Una pata de traslado
  * se anula con `gastos:trasladar` y el resto con `gastos:anular`, que son los
  * permisos que pide cada ruta de `api/`.
+ *
+ * El ajuste de un arqueo (`sobrante_de_arqueo` / `faltante_de_arqueo`) no se
+ * anula suelto: `api/` lo rechaza con 409, igual que una pata de traslado (D4).
+ * Es la resolución de un conteo aprobado, no un movimiento por su cuenta.
  */
 export function Libro({
   movimientos,
@@ -96,12 +100,18 @@ export function Libro({
             contraparte={
               m.cuentaContraparteId ? (nombres.get(m.cuentaContraparteId) ?? null) : null
             }
-            puedeAnular={m.trasladoId ? puedeAnularTraslados : puedeAnular}
+            puedeAnular={
+              esAjusteDeArqueo(m) ? false : m.trasladoId ? puedeAnularTraslados : puedeAnular
+            }
           />
         ))}
       </tbody>
     </Tabla>
   )
+}
+
+function esAjusteDeArqueo(m: MovimientoDeDinero): boolean {
+  return m.tipo === 'sobrante_de_arqueo' || m.tipo === 'faltante_de_arqueo'
 }
 
 function Fila({
@@ -183,6 +193,8 @@ function comoSeLlama(m: MovimientoDeDinero, contraparte: string | null): string 
   if (m.tipo === 'saldo_inicial') return 'Saldo inicial'
   if (m.tipo === 'traslado_salida') return `Traslado a ${contraparte ?? 'otra cuenta'}`
   if (m.tipo === 'traslado_entrada') return `Traslado desde ${contraparte ?? 'otra cuenta'}`
+  if (m.tipo === 'sobrante_de_arqueo') return 'Sobrante de arqueo'
+  if (m.tipo === 'faltante_de_arqueo') return 'Faltante de arqueo'
 
   return m.tipo
 }

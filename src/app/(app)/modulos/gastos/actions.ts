@@ -187,6 +187,83 @@ export async function anularTrasladoAction(
   )
 }
 
+/** El campo opcional, solo si trae algo: un texto en blanco no es un motivo. */
+function siTrae(formData: FormData, campo: string): Record<string, string> {
+  const valor = String(formData.get(campo) ?? '').trim()
+
+  return valor ? { [campo]: valor } : {}
+}
+
+/**
+ * Arquear una caja — S3, D4.
+ *
+ * Viajan los cuatro campos de `POST /arqueos`; el motivo solo si lo escribieron.
+ * Que sea obligatorio con diferencia, que la cuenta sea una caja y que no haya
+ * otro arqueo pendiente lo decide `api/`, y su mensaje pasa tal cual.
+ *
+ * Cualquier diferencia queda `pendiente`: el libro no se ajusta hasta que un
+ * administrador lo apruebe (A1). El aviso de éxito lo dice para que nadie
+ * busque el ajuste en el libro y crea que se perdió.
+ */
+export async function arquearAction(
+  _previo: EstadoDeFormulario,
+  formData: FormData,
+): Promise<EstadoDeFormulario> {
+  return enviar(
+    '/arqueos',
+    {
+      cuentaId: String(formData.get('cuentaId') ?? ''),
+      contado: String(formData.get('contado') ?? ''),
+      ocurridoEl: String(formData.get('ocurridoEl') ?? ''),
+      ...siTrae(formData, 'motivo'),
+    },
+    'No pudimos registrar el arqueo.',
+    (r) => {
+      if (r.estado === 'cuadrado') return 'Arqueo registrado: la caja cuadra con el libro.'
+
+      const diferencia = String(r.diferencia ?? '')
+      const cual = diferencia.startsWith('-') ? 'faltante' : 'sobrante'
+
+      return `Arqueo registrado con un ${cual} de ${pesos(diferencia.replace('-', ''))}. Espera la aprobación de un administrador.`
+    },
+  )
+}
+
+/**
+ * Aprobar un arqueo — escribe el ajuste en el libro (D4).
+ *
+ * La nota es opcional. Un faltante que dejaría la caja en negativo lo rechaza
+ * `api/` (RN-GAS-03) y su mensaje queda en el modal.
+ */
+export async function aprobarArqueoAction(
+  _previo: EstadoDeFormulario,
+  formData: FormData,
+): Promise<EstadoDeFormulario> {
+  const id = String(formData.get('arqueoId') ?? '')
+
+  return enviar(
+    `/arqueos/${id}/aprobacion`,
+    siTrae(formData, 'nota'),
+    'No pudimos aprobar el arqueo.',
+    () => 'Arqueo aprobado: el libro quedó ajustado.',
+  )
+}
+
+/** Rechazar un arqueo — con nota obligatoria, y sin tocar el libro (D4). */
+export async function rechazarArqueoAction(
+  _previo: EstadoDeFormulario,
+  formData: FormData,
+): Promise<EstadoDeFormulario> {
+  const id = String(formData.get('arqueoId') ?? '')
+
+  return enviar(
+    `/arqueos/${id}/rechazo`,
+    { nota: String(formData.get('nota') ?? '') },
+    'No pudimos rechazar el arqueo.',
+    () => 'Arqueo rechazado: el libro no cambió.',
+  )
+}
+
 /** Dar de alta una cuenta bancaria. Las dos cajas ya existen y son únicas. */
 export async function crearCuentaBancariaAction(
   _previo: EstadoDeFormulario,

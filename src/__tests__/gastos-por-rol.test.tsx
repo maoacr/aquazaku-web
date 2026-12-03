@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import GastosPage from '@/app/(app)/modulos/gastos/page'
-import type { CuentaConSaldo, MovimientoDeDinero } from '@/lib/api-types'
+import type { Arqueo, CuentaConSaldo, MovimientoDeDinero } from '@/lib/api-types'
 import { ApiError } from '@/lib/errors'
 
 vi.mock('@/lib/api-server', () => ({
@@ -18,6 +18,9 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/app/(app)/modulos/gastos/actions', () => ({
   anularMovimientoAction: vi.fn(),
   anularTrasladoAction: vi.fn(),
+  aprobarArqueoAction: vi.fn(),
+  arquearAction: vi.fn(),
+  rechazarArqueoAction: vi.fn(),
   cambiarEstadoDeCuentaAction: vi.fn(),
   crearCuentaBancariaAction: vi.fn(),
   registrarGastoAction: vi.fn(),
@@ -113,6 +116,27 @@ const ENTRADA = mov({
   cuentaContraparteId: MAYOR.id,
 })
 
+/** Un arqueo de la caja menor con faltante, esperando al admin (D4). */
+const PENDIENTE: Arqueo = {
+  id: 'ar-1',
+  cuentaId: MENOR.id,
+  cuenta: MENOR.nombre,
+  contado: '295000.00',
+  saldoDelLibro: '300000.00',
+  diferencia: '-5000.00',
+  estado: 'pendiente',
+  motivo: 'Faltó el vuelto de un botellón',
+  contadoPor: 'u-pos',
+  contadoPorNombre: 'Paula Caja',
+  ocurridoEl: '2026-11-11',
+  createdAt: '2026-11-11T22:00:00.000Z',
+  resueltoPor: null,
+  resueltoPorNombre: null,
+  resueltoEl: null,
+  notaDeResolucion: null,
+  movimientoId: null,
+}
+
 function comoRol(rol: keyof typeof PERMISOS, cuentas: CuentaConSaldo[]) {
   vi.mocked(getServerUser).mockResolvedValue({
     id: 'u-1',
@@ -128,6 +152,7 @@ function comoRol(rol: keyof typeof PERMISOS, cuentas: CuentaConSaldo[]) {
     if (url.startsWith('/gastos/movimientos')) return [mov({}), ENTRADA]
     if (url === '/gastos/por-tipo') return [{ tipoDeEgreso: 'otro', total: '20000.00', cuantos: 1 }]
     if (url === '/proveedores') return []
+    if (url === '/arqueos') return [PENDIENTE]
     throw new Error(`ruta no mockeada: ${url}`)
   }) as never)
 }
@@ -153,6 +178,18 @@ describe('admin', () => {
     expect(titulo(/Cargar una cuenta bancaria/)).toBeInTheDocument()
     expect(boton(/Dar de baja/)).toBeInTheDocument()
     expect(screen.getByText('Traslado desde Caja mayor')).toBeInTheDocument()
+  })
+
+  it('arquea y resuelve los arqueos pendientes', async () => {
+    comoRol('admin', [MAYOR, MENOR, BANCO])
+
+    render(await GastosPage())
+
+    expect(boton(/Arquear caja/)).toBeInTheDocument()
+    expect(titulo(/Arqueos de caja/)).toBeInTheDocument()
+    expect(screen.getByText('Paula Caja')).toBeInTheDocument()
+    expect(boton('Aprobar')).toBeInTheDocument()
+    expect(boton('Rechazar')).toBeInTheDocument()
   })
 })
 
@@ -181,6 +218,18 @@ describe('pos', () => {
 
     expect(screen.getByText('Traslado desde otra cuenta')).toBeInTheDocument()
   })
+
+  it('arquea su caja menor y ve sus arqueos, pero no los aprueba', async () => {
+    comoRol('pos', [MENOR])
+
+    render(await GastosPage())
+
+    expect(boton(/Arquear caja/)).toBeInTheDocument()
+    expect(titulo(/Arqueos de caja/)).toBeInTheDocument()
+    expect(screen.getByText('Paula Caja')).toBeInTheDocument()
+    expect(boton('Aprobar')).not.toBeInTheDocument()
+    expect(boton('Rechazar')).not.toBeInTheDocument()
+  })
 })
 
 describe('contador', () => {
@@ -192,6 +241,8 @@ describe('contador', () => {
     expect(titulo(/En qué se fue la plata/)).toBeInTheDocument()
     expect(screen.getByText('Bolsas de basura')).toBeInTheDocument()
     expect(screen.getAllByText('Bancolombia ahorros').length).toBeGreaterThan(0)
+    expect(titulo(/Arqueos de caja/)).toBeInTheDocument()
+    expect(screen.getByText('Paula Caja')).toBeInTheDocument()
 
     expect(screen.queryAllByRole('button')).toHaveLength(0)
     expect(document.querySelectorAll('form')).toHaveLength(0)

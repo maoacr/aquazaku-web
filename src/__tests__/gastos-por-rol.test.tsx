@@ -16,6 +16,7 @@ vi.mock('next/navigation', () => ({
   }),
 }))
 vi.mock('@/app/(app)/modulos/gastos/actions', () => ({
+  adjuntarComprobanteAction: vi.fn(),
   anularMovimientoAction: vi.fn(),
   anularTrasladoAction: vi.fn(),
   aprobarArqueoAction: vi.fn(),

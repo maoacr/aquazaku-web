@@ -1,7 +1,12 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import {
+  esArchivoElegido,
+  problemaDelComprobante,
+} from '@/components/gastos/comprobante-reglas'
 import { apiServerFetchRaw } from '@/lib/api-server'
+import type { CoincidenciaDeFactura } from '@/lib/api-types'
 import { type EstadoDeFormulario, exito } from '@/lib/formulario'
 import { pesos } from '@/lib/plata'
 
@@ -58,33 +63,149 @@ function comunes(formData: FormData) {
 }
 
 /**
+ * Lo que devuelve «Registrar pago»: el estado de siempre, más los dos casos
+ * del tramo 2 que no son ni éxito ni error a secas (S4, D5).
+ *
+ * - `facturaRepetida`: `api/` avisó que el número de factura ya está en otro
+ *   egreso vigente. No se registró nada; el modal muestra las coincidencias y
+ *   «Registrar igual» reenvía con la confirmación.
+ * - `sinComprobante`: el gasto SÍ quedó en el libro, pero el archivo no subió.
+ *   Sin token a propósito: el modal no se cierra y ofrece adjuntarlo ahí mismo,
+ *   en vez de mostrar el formulario otra vez e invitar a cargar el gasto dos
+ *   veces.
+ */
+export interface EstadoDeRegistroDeGasto extends EstadoDeFormulario {
+  facturaRepetida?: { mensaje: string; coincidencias: CoincidenciaDeFactura[] }
+  sinComprobante?: { movimientoId: string; mensaje: string }
+}
+
+/**
+ * Sube un comprobante al movimiento — `POST /gastos/movimientos/:id/comprobante`.
+ *
+ * El base64 se arma ACÁ, en el servidor: el navegador manda el archivo crudo
+ * en el `multipart` del Server Action y nunca ve `api/` (ADR-0002). Devuelve el
+ * mensaje de error de `api/`, o `null` si subió.
+ */
+async function subirComprobante(movimientoId: string, archivo: File): Promise<string | null> {
+  const contenidoBase64 = Buffer.from(await archivo.arrayBuffer()).toString('base64')
+
+  const res = await apiServerFetchRaw(
+    `/gastos/movimientos/${encodeURIComponent(movimientoId)}/comprobante`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nombre: archivo.name, tipoMime: archivo.type, contenidoBase64 }),
+    },
+  )
+
+  return res.ok ? null : mensajeDeError(res, 'No pudimos subir el comprobante.')
+}
+
+/**
  * Registrar un gasto — la razón de ser del módulo.
  *
  * `proveedorId`, `beneficiario` y `numeroDeFactura` solo viajan si los
  * cargaron: son opcionales a propósito. Exigir proveedor llevaría a dar de alta
  * «EPM» para pagar la luz, y exigir factura dejaría sin registrar el gasto que
  * no la tiene — que es exactamente cuando la caja descuadra.
+ *
+ * ── El comprobante va DESPUÉS del egreso (D5) ───────────────────────────────
+ *
+ * `api/` lo cuelga del movimiento, así que primero tiene que existir. Un
+ * archivo que se sabe inválido —más de 5 MB, un tipo que no es PDF ni imagen—
+ * se rechaza antes de registrar nada: subirlo después fallaría seguro, y el
+ * gasto quedaría a medias.
  */
 export async function registrarGastoAction(
-  _previo: EstadoDeFormulario,
+  _previo: EstadoDeRegistroDeGasto,
   formData: FormData,
-): Promise<EstadoDeFormulario> {
+): Promise<EstadoDeRegistroDeGasto> {
   const proveedorId = String(formData.get('proveedorId') ?? '').trim()
   const beneficiario = String(formData.get('beneficiario') ?? '').trim()
   const numeroDeFactura = String(formData.get('numeroDeFactura') ?? '').trim()
+  const confirmarFacturaRepetida = formData.get('confirmarFacturaRepetida') === 'si'
 
-  return enviar(
-    '/gastos/egresos',
-    {
+  const comprobante = formData.get('comprobante')
+  const archivo = esArchivoElegido(comprobante) ? comprobante : null
+  const problema = archivo ? problemaDelComprobante(archivo) : null
+  if (problema) return { error: problema }
+
+  const res = await apiServerFetchRaw('/gastos/egresos', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
       ...comunes(formData),
       tipoDeEgreso: String(formData.get('tipoDeEgreso') ?? ''),
       ...(proveedorId && { proveedorId }),
       ...(beneficiario && { beneficiario }),
       ...(numeroDeFactura && { numeroDeFactura }),
-    },
-    'No pudimos registrar el gasto.',
-    (r) => `Gasto de ${pesos(String(r.monto))} registrado.`,
-  )
+      ...(confirmarFacturaRepetida && { confirmarFacturaRepetida: true }),
+    }),
+  })
+
+  if (!res.ok) {
+    const generico = 'No pudimos registrar el gasto.'
+    if (res.status !== 409) return { error: await mensajeDeError(res, generico) }
+
+    /* Un 409 puede ser otra cosa: solo FACTURA_REPETIDA se puede confirmar. */
+    const cuerpo = (await res.json().catch(() => ({}))) as {
+      code?: string
+      mensaje?: string
+      coincidencias?: CoincidenciaDeFactura[]
+    }
+    if (cuerpo.code !== 'FACTURA_REPETIDA') return { error: cuerpo.mensaje ?? generico }
+
+    return {
+      facturaRepetida: {
+        mensaje: cuerpo.mensaje ?? 'Ese número de factura ya está registrado en otro gasto.',
+        coincidencias: cuerpo.coincidencias ?? [],
+      },
+    }
+  }
+
+  const creado = (await res.json()) as { id?: unknown; monto?: unknown }
+  const monto = pesos(String(creado.monto))
+  revalidatePath('/modulos/gastos')
+
+  if (!archivo) return exito(`Gasto de ${monto} registrado.`)
+
+  const fallo = await subirComprobante(String(creado.id), archivo)
+  if (fallo) {
+    return {
+      sinComprobante: {
+        movimientoId: String(creado.id),
+        mensaje: `El gasto de ${monto} quedó registrado, pero sin comprobante: ${fallo}`,
+      },
+    }
+  }
+
+  return exito(`Gasto de ${monto} registrado, con su comprobante.`)
+}
+
+/**
+ * Adjuntar el comprobante a un movimiento que ya está en el libro — S4, D5.
+ *
+ * Mismo permiso y alcance que crear el egreso; uno por movimiento (`api/`
+ * responde 409 si ya tiene). Su mensaje pasa tal cual.
+ */
+export async function adjuntarComprobanteAction(
+  _previo: EstadoDeFormulario,
+  formData: FormData,
+): Promise<EstadoDeFormulario> {
+  const movimientoId = String(formData.get('movimientoId') ?? '')
+  const comprobante = formData.get('comprobante')
+
+  if (!esArchivoElegido(comprobante)) return { error: 'Elija el archivo del comprobante.' }
+
+  const problema = problemaDelComprobante(comprobante)
+  if (problema) return { error: problema }
+
+  const fallo = await subirComprobante(movimientoId, comprobante)
+  if (fallo) return { error: fallo }
+
+  revalidatePath('/modulos/gastos')
+
+  return exito('Comprobante adjuntado.')
 }
 
 export async function registrarIngresoAction(

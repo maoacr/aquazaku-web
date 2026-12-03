@@ -1104,7 +1104,25 @@ export interface MovimientoDeDinero {
   cuentaContraparteId: string | null
   anulado: boolean
   motivoAnulacion: string | null
+  /**
+   * Si tiene un comprobante adjunto — S4, D5. Opcional porque un `api/`
+   * anterior al tramo 2 no lo manda: ausente se lee como «sin comprobante».
+   */
+  tieneComprobante?: boolean
   createdAt: string
+}
+
+/**
+ * Un egreso vigente con el mismo número de factura — lo que trae el 409
+ * `FACTURA_REPETIDA` de `POST /gastos/egresos` (S4, D5). Avisa, no bloquea.
+ */
+export interface CoincidenciaDeFactura {
+  id: string
+  ocurridoEl: string
+  monto: string
+  /** El nombre de la cuenta, no su id. */
+  cuenta: string
+  tipoDeEgreso: TipoDeEgreso
 }
 
 /**

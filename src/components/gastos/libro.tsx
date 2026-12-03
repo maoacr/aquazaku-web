@@ -16,6 +16,7 @@ import { useAvisoDeExito } from '@/lib/formulario-cliente'
 import { ETIQUETA_DE_EGRESO, ETIQUETA_DE_INGRESO } from '@/lib/gastos'
 import { LARGO_MINIMO_MOTIVO } from '@/lib/motivos'
 import { pesos } from '@/lib/plata'
+import { AdjuntarComprobante, VerComprobante } from './comprobante'
 
 const INICIAL: EstadoDeFormulario = {}
 
@@ -45,18 +46,29 @@ const INICIAL: EstadoDeFormulario = {}
  * El ajuste de un arqueo (`sobrante_de_arqueo` / `faltante_de_arqueo`) no se
  * anula suelto: `api/` lo rechaza con 409, igual que una pata de traslado (D4).
  * Es la resolución de un conteo aprobado, no un movimiento por su cuenta.
+ *
+ * ── Comprobantes (S4, D5) ───────────────────────────────────────────────────
+ *
+ * «Ver comprobante» lo ve todo el que ve el libro —el `contador` incluido—: es
+ * un enlace al Route Handler BFF, y `api/` decide si lo entrega. «Adjuntar» va
+ * con `gastos:crear` —el permiso de crear el egreso— y solo en egresos
+ * vigentes sin comprobante. Al `pos` `api/` ya le recorta el libro a la caja
+ * menor, así que todo egreso que ve es uno que puede operar.
  */
 export function Libro({
   movimientos,
   cuentas = [],
   puedeAnular = false,
   puedeAnularTraslados = false,
+  puedeAdjuntar = false,
 }: {
   movimientos: MovimientoDeDinero[]
   /** Para nombrar la contraparte de un traslado. Las que no estén quedan como «otra cuenta». */
   cuentas?: CuentaConSaldo[]
   puedeAnular?: boolean
   puedeAnularTraslados?: boolean
+  /** `gastos:crear`: adjuntar el comprobante de un egreso que no lo tiene. */
+  puedeAdjuntar?: boolean
 }) {
   const nombres = new Map(cuentas.map((c) => [c.id, c.nombre]))
 
@@ -103,6 +115,7 @@ export function Libro({
             puedeAnular={
               esAjusteDeArqueo(m) ? false : m.trasladoId ? puedeAnularTraslados : puedeAnular
             }
+            puedeAdjuntar={puedeAdjuntar && m.tipo === 'egreso' && !m.anulado && !m.tieneComprobante}
           />
         ))}
       </tbody>
@@ -118,10 +131,12 @@ function Fila({
   movimiento: m,
   contraparte,
   puedeAnular,
+  puedeAdjuntar,
 }: {
   movimiento: MovimientoDeDinero
   contraparte: string | null
   puedeAnular: boolean
+  puedeAdjuntar: boolean
 }) {
   const sale = m.efecto.startsWith('-')
 
@@ -168,13 +183,17 @@ function Fila({
       </Td>
 
       <Td>
-        {m.anulado ? (
-          <Etiqueta tono="neutro">Anulado</Etiqueta>
-        ) : !puedeAnular ? null : m.trasladoId ? (
-          <AnularTraslado movimiento={m} trasladoId={m.trasladoId} contraparte={contraparte} />
-        ) : (
-          <Anular movimiento={m} />
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {m.tieneComprobante ? <VerComprobante movimientoId={m.id} /> : null}
+          {puedeAdjuntar ? <AdjuntarComprobante movimiento={m} /> : null}
+          {m.anulado ? (
+            <Etiqueta tono="neutro">Anulado</Etiqueta>
+          ) : !puedeAnular ? null : m.trasladoId ? (
+            <AnularTraslado movimiento={m} trasladoId={m.trasladoId} contraparte={contraparte} />
+          ) : (
+            <Anular movimiento={m} />
+          )}
+        </div>
       </Td>
     </tr>
   )

@@ -57,6 +57,9 @@ import { siPuedeVerlo } from '@/lib/permiso-opcional'
  * Los arqueos (S3, D4) siguen la misma regla: `arqueos:crear` muestra el botón
  * de arquear (el `pos` solo recibe su caja menor), `arqueos:ver` la lista y
  * `arqueos:aprobar` —solo admin— los botones de aprobar y rechazar.
+ *
+ * Los comprobantes (S4, D5): «Ver comprobante» para todo el que ve el libro;
+ * «Adjuntar comprobante» con `gastos:crear`, el mismo permiso del egreso.
  */
 export default async function GastosPage() {
   /*
@@ -161,6 +164,7 @@ export default async function GastosPage() {
           cuentas={cuentas}
           puedeAnular={puede('gastos:anular')}
           puedeAnularTraslados={puedeTrasladar}
+          puedeAdjuntar={puedePagar}
         />
         <SelloDeHora leidoEn={leidoEn} />
       </section>

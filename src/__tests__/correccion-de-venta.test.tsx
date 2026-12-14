@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { UltimasVentas } from '@/components/ventas/ultimas-ventas'
 import type { Producto, ResumenDeStock, VentaDelListado } from '@/lib/api-types'
+import { haceDias, instanteHaceDias } from '@/test/dia'
 
 vi.mock('@/app/(app)/modulos/ventas/actions', () => ({
   /*
@@ -94,7 +95,7 @@ function venta(sobrescribe: Partial<VentaDelListado> = {}): VentaDelListado {
     requiereFacturaElectronica: false,
     registradoPor: 'u1',
     registradoPorNombre: 'Marleny',
-    createdAt: '2026-09-15T20:00:00.000Z',
+    createdAt: instanteHaceDias(4),
     anuladaPor: null,
     anuladaEn: null,
     motivoAnulacion: null,
@@ -274,10 +275,10 @@ describe('el modal abre con la venta adentro', () => {
     const input = container.querySelector('input[name="ocurrioEn"]') as HTMLInputElement | null
     expect(input).not.toBeNull()
     /*
-     * La venta de fixture tiene `createdAt` fijo al 2026-09-15 al mediodía de
-     * Bogotá, así que la pre-carga cae en `2026-09-15`.
+     * La venta de fixture es de hace cuatro días, así que la pre-carga cae en
+     * ese día — calculado, no escrito: el `min` del input sale del reloj real.
      */
-    expect(input?.value).toBe('2026-09-15')
+    expect(input?.value).toBe(haceDias(4))
   })
 
   /**
@@ -305,7 +306,7 @@ describe('el modal abre con la venta adentro', () => {
      * es lo que la pieza controlada necesita.
      */
     const input = container.querySelector('input[name="ocurrioEn"]') as HTMLInputElement
-    fireEvent.change(input, { target: { value: '2026-08-20' } })
+    fireEvent.change(input, { target: { value: haceDias(30) } })
 
     await usuario.click(screen.getByRole('textbox', { name: /Por qué se corrige/ }))
     await usuario.paste('se cargó con la fecha del lunes y fue el viernes')
@@ -319,7 +320,7 @@ describe('el modal abre con la venta adentro', () => {
      * construyó a partir del DOM.
      */
     const formData = vi.mocked(corregirVentaAction).mock.calls.at(-1)![1] as FormData
-    expect(formData.get('ocurrioEn')).toBe('2026-08-20')
+    expect(formData.get('ocurrioEn')).toBe(haceDias(30))
   })
 })
 

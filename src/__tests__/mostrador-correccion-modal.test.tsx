@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { correccionDesde, Mostrador } from '@/components/ventas/mostrador'
 import type { Producto, ResumenDeStock, VentaDelListado } from '@/lib/api-types'
+import { haceDias, instanteHaceDias } from '@/test/dia'
 
 vi.mock('@/lib/api-server', () => ({ apiServerFetchRaw: vi.fn() }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
@@ -65,7 +66,7 @@ const ventaOriginal: VentaDelListado = {
   total: '30000.00',
   codigoDescuentoId: null,
   requiereFacturaElectronica: false,
-  createdAt: '2026-09-15T12:00:00-05:00',
+  createdAt: instanteHaceDias(4),
   anuladaPor: null,
   anuladaEn: null,
   motivoAnulacion: null,
@@ -100,7 +101,7 @@ describe('el modal de corrección pre-carga la fecha', () => {
     render(<Mostrador productos={[botellon]} stock={stock} correccion={correccion} />)
 
     const input = screen.getByLabelText(/Cuándo fue la venta/i) as HTMLInputElement
-    expect(input.value).toBe('2026-09-15')
+    expect(input.value).toBe(haceDias(4))
   })
 
   it('el input tiene min y max: piso de 90 días y techo de hoy', () => {
@@ -141,7 +142,7 @@ describe('cambiar la fecha en el modal propaga el nuevo valor', () => {
     const usuario = userEvent.setup()
 
     await usuario.clear(input)
-    await usuario.type(input, '2026-09-10')
+    await usuario.type(input, haceDias(9))
 
     /*
      * El value del input es lo que el Server Action va a leer del formData —
@@ -150,7 +151,7 @@ describe('cambiar la fecha en el modal propaga el nuevo valor', () => {
      * se refleja en el value controlado. El body ya está cubierto por los
      * tests de `corregirVentaAction` en el otro archivo.
      */
-    expect(input.value).toBe('2026-09-10')
+    expect(input.value).toBe(haceDias(9))
   })
 })
 

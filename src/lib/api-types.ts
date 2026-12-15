@@ -1048,8 +1048,8 @@ export type TipoDeIngreso =
 export type TipoDeCuentaDeDinero = 'caja_menor' | 'caja_mayor' | 'banco'
 
 /**
- * Los tipos del libro. Los traslados escriben dos patas; un arqueo aprobado
- * escribe un `sobrante_de_arqueo` o un `faltante_de_arqueo` (D4).
+ * Los tipos del libro. Los traslados escriben dos patas; un conteo aprobado
+ * escribe un `sobrante_de_conteo` o un `faltante_de_conteo` (D4).
  */
 export type TipoDeMovimientoDeDinero =
   | 'saldo_inicial'
@@ -1057,8 +1057,8 @@ export type TipoDeMovimientoDeDinero =
   | 'egreso'
   | 'traslado_salida'
   | 'traslado_entrada'
-  | 'sobrante_de_arqueo'
-  | 'faltante_de_arqueo'
+  | 'sobrante_de_conteo'
+  | 'faltante_de_conteo'
 
 /**
  * Una cuenta con su saldo.
@@ -1137,21 +1137,21 @@ export interface Traslado {
 }
 
 /**
- * Cómo quedó un arqueo — espejo de `estado` en la tabla `arqueos` (D4).
+ * Cómo quedó un conteo — espejo de `estado` en la tabla `conteos de caja` (D4).
  *
  * `cuadrado` nace resuelto: lo contado es lo del libro y no hay nada que
  * ajustar. Cualquier diferencia nace `pendiente` y solo el admin la pasa a
  * `aprobado` (escribe el ajuste) o `rechazado` (el libro no cambia).
  */
-export type EstadoDeArqueo = 'cuadrado' | 'pendiente' | 'aprobado' | 'rechazado'
+export type EstadoDeConteoDeCaja = 'cuadrado' | 'pendiente' | 'aprobado' | 'rechazado'
 
 /**
- * Un arqueo de caja — S3, D4. Lo que devuelven `GET /arqueos` y sus `POST`.
+ * Un conteo de caja — S3, D4. Lo que devuelven `GET /conteos-de-caja` y sus `POST`.
  *
  * `saldoDelLibro` es la FOTO del libro al momento de contar, no el saldo de
  * hoy: el libro sigue moviéndose y la diferencia tiene que poder releerse.
  */
-export interface Arqueo {
+export interface ConteoDeCaja {
   id: string
   cuentaId: string
   /** El nombre de la caja, ya resuelto por `api/`. */
@@ -1160,7 +1160,7 @@ export interface Arqueo {
   saldoDelLibro: string
   /** `contado − saldoDelLibro`, con signo: positivo sobra, negativo falta. */
   diferencia: string
-  estado: EstadoDeArqueo
+  estado: EstadoDeConteoDeCaja
   /** Obligatorio cuando la diferencia no es cero. */
   motivo: string | null
   contadoPor: string

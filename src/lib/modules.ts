@@ -167,7 +167,7 @@ export const ALL_MODULES: MenuModule[] = [
   },
   /*
    * M17. Tramo 2 abre el módulo a dos roles más, igual que la matriz de `api/`:
-   * el `pos` opera solo la caja menor (gastos chicos y su arqueo) y el
+   * el `pos` opera solo la caja menor (gastos chicos y su conteo) y el
    * `contador` mira todo sin registrar. Qué cuentas ve cada uno lo decide
    * `api/`; acá solo se abre la puerta.
    */

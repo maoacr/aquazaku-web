@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
-import { Arquear } from '@/components/gastos/arquear'
-import { Arqueos } from '@/components/gastos/arqueos'
+import { ContarLaCaja } from '@/components/gastos/contar-la-caja'
+import { ConteosDeCaja } from '@/components/gastos/conteos-de-caja'
 import { Libro } from '@/components/gastos/libro'
 import {
   CargarSaldoInicial,
@@ -15,7 +15,7 @@ import { Trasladar } from '@/components/gastos/trasladar'
 import { SelloDeHora } from '@/components/ui/sello-de-hora'
 import { apiServerFetch, getServerUser } from '@/lib/api-server'
 import type {
-  Arqueo,
+  ConteoDeCaja,
   CuentaConSaldo,
   GastoPorTipo,
   MovimientoDeDinero,
@@ -54,9 +54,9 @@ import { siPuedeVerlo } from '@/lib/permiso-opcional'
  *
  * Ocultar es cosmética (RN-ACC-02): la barrera es el 403 de cada endpoint.
  *
- * Los arqueos (S3, D4) siguen la misma regla: `arqueos:crear` muestra el botón
- * de arquear (el `pos` solo recibe su caja menor), `arqueos:ver` la lista y
- * `arqueos:aprobar` —solo admin— los botones de aprobar y rechazar.
+ * Los conteos de caja (S3, D4) siguen la misma regla: `conteos_de_caja:crear` muestra el botón
+ * de contar la caja (el `pos` solo recibe su caja menor), `conteos_de_caja:ver` la lista y
+ * `conteos_de_caja:aprobar` —solo admin— los botones de aprobar y rechazar.
  *
  * Los comprobantes (S4, D5): «Ver comprobante» para todo el que ve el libro;
  * «Adjuntar comprobante» con `gastos:crear`, el mismo permiso del egreso.
@@ -72,7 +72,7 @@ export default async function GastosPage() {
    */
   const hoy = hoyEnLaPlanta()
 
-  const [usuario, cuentas, movimientos, porTipo, proveedores, saldosIniciales, arqueos] =
+  const [usuario, cuentas, movimientos, porTipo, proveedores, saldosIniciales, conteosDeCaja] =
     await Promise.all([
     getServerUser(),
     apiServerFetch<CuentaConSaldo[]>('/cuentas?incluirInactivas=si'),
@@ -95,10 +95,10 @@ export default async function GastosPage() {
      */
     apiServerFetch<MovimientoDeDinero[]>('/gastos/movimientos?tipo=saldo_inicial'),
     /*
-     * Los arqueos, si el rol los puede ver. Igual que los proveedores: el 403
+     * Los conteos de caja, si el rol los puede ver. Igual que los proveedores: el 403
      * de `api/` decide, no una copia de la matriz.
      */
-    siPuedeVerlo(apiServerFetch<Arqueo[]>('/arqueos')),
+    siPuedeVerlo(apiServerFetch<ConteoDeCaja[]>('/conteos-de-caja')),
   ])
 
   if (!usuario) redirect('/login')
@@ -139,7 +139,7 @@ export default async function GastosPage() {
           />
         ) : null}
         {puedeTrasladar ? <Trasladar cuentas={cuentas} hoy={hoy} /> : null}
-        {puede('arqueos:crear') ? <Arquear cuentas={cuentas} hoy={hoy} /> : null}
+        {puede('conteos_de_caja:crear') ? <ContarLaCaja cuentas={cuentas} hoy={hoy} /> : null}
       </section>
 
       <section className="aq-tarjeta grid gap-3 p-5">
@@ -169,17 +169,17 @@ export default async function GastosPage() {
         <SelloDeHora leidoEn={leidoEn} />
       </section>
 
-      {arqueos ? (
+      {conteosDeCaja ? (
         <section className="grid gap-3">
           <div>
-            <h2 className="aq-titulo-tarjeta text-principal">Arqueos de caja</h2>
+            <h2 className="aq-titulo-tarjeta text-principal">Conteos de caja</h2>
             <p className="mt-1 text-[13px] text-tenue">
               Lo que se contó en cada caja contra lo que decía el libro. Una diferencia no
               ajusta el libro hasta que un administrador la aprueba.
             </p>
           </div>
 
-          <Arqueos arqueos={arqueos} puedeAprobar={puede('arqueos:aprobar')} />
+          <ConteosDeCaja conteosDeCaja={conteosDeCaja} puedeAprobar={puede('conteos_de_caja:aprobar')} />
         </section>
       ) : null}
 

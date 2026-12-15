@@ -2,7 +2,7 @@
 
 import { ClipboardCheck } from 'lucide-react'
 import { useActionState, useEffect, useId, useRef, useState } from 'react'
-import { arquearAction, type EstadoDeFormulario } from '@/app/(app)/modulos/gastos/actions'
+import { contarLaCajaAction, type EstadoDeFormulario } from '@/app/(app)/modulos/gastos/actions'
 import { FormError } from '@/components/auth/form-error'
 import { Modal } from '@/components/ui/modal'
 import type { CuentaConSaldo } from '@/lib/api-types'
@@ -15,17 +15,17 @@ const INICIAL: EstadoDeFormulario = {}
 const ES_CAJA = new Set<CuentaConSaldo['tipo']>(['caja_menor', 'caja_mayor'])
 
 /**
- * Arquear una caja — M17, tramo 2 (S3, D4).
+ * Contar una caja — M17, tramo 2 (S3, D4).
  *
  * Contar la plata física y compararla con el libro. La diferencia se ve ANTES
  * de enviar, para que quien cuenta pueda volver a contar si el número le
  * sorprende, en vez de mandar un faltante que era un billete en otro cajón.
  *
  * Las cajas que ofrece salen de las cuentas que `api/` ya devolvió recortadas:
- * al `pos` solo le llega la caja menor (D1), así que solo puede arquear esa.
+ * al `pos` solo le llega la caja menor (D1), así que solo puede contar la caja esa.
  * El banco no aparece nunca: `api/` lo rechazaría con un 422.
  */
-export function Arquear({
+export function ContarLaCaja({
   cuentas,
   hoy,
 }: {
@@ -45,10 +45,10 @@ export function Arquear({
         className="aq-boton aq-boton-secundario justify-self-start"
       >
         <ClipboardCheck aria-hidden className="size-4" />
-        Arquear caja
+        Contar la caja
       </button>
 
-      <Modal abierto={abierto} cerrar={() => setAbierto(false)} titulo="Arquear una caja">
+      <Modal abierto={abierto} cerrar={() => setAbierto(false)} titulo="Contar una caja">
         <Formulario cajas={cajas} hoy={hoy} cerrar={() => setAbierto(false)} />
       </Modal>
     </>
@@ -72,7 +72,7 @@ function Formulario({
   hoy: string
   cerrar: () => void
 }) {
-  const [estado, accion, enviando] = useActionState(arquearAction, INICIAL)
+  const [estado, accion, enviando] = useActionState(contarLaCajaAction, INICIAL)
   const idError = useId()
 
   /* Select controlado por el mismo motivo que en `registrar-gasto.tsx`. */
@@ -200,7 +200,7 @@ function Formulario({
 
       <div className="flex flex-wrap gap-3">
         <button type="submit" disabled={enviando} className="aq-boton aq-boton-primario">
-          {enviando ? 'Registrando…' : 'Registrar el arqueo'}
+          {enviando ? 'Registrando…' : 'Registrar el conteo'}
         </button>
         <button type="button" onClick={cerrar} className="aq-boton aq-boton-secundario">
           Cancelar

@@ -14,9 +14,9 @@ vi.mock('@/app/(app)/modulos/gastos/actions', () => ({
   adjuntarComprobanteAction: vi.fn(),
   anularMovimientoAction: vi.fn(),
   anularTrasladoAction: vi.fn(),
-  aprobarArqueoAction: vi.fn(),
+  aprobarConteoDeCajaAction: vi.fn(),
   arquearAction: vi.fn(),
-  rechazarArqueoAction: vi.fn(),
+  rechazarConteoDeCajaAction: vi.fn(),
   cambiarEstadoDeCuentaAction: vi.fn(),
   crearCuentaBancariaAction: vi.fn(),
   registrarGastoAction: vi.fn(),
@@ -38,9 +38,9 @@ const { apiServerFetch, getServerUser } = await import('@/lib/api-server')
 
 const PERMISOS = {
   admin: [
-    'arqueos:aprobar',
-    'arqueos:crear',
-    'arqueos:ver',
+    'conteos_de_caja:aprobar',
+    'conteos_de_caja:crear',
+    'conteos_de_caja:ver',
     'cuentas:crear',
     'cuentas:desactivar',
     'cuentas:editar',
@@ -51,8 +51,8 @@ const PERMISOS = {
     'gastos:trasladar',
     'gastos:ver',
   ],
-  pos: ['arqueos:crear', 'arqueos:ver', 'cuentas:ver', 'gastos:crear', 'gastos:ver'],
-  contador: ['arqueos:ver', 'cuentas:ver', 'gastos:ver'],
+  pos: ['conteos_de_caja:crear', 'conteos_de_caja:ver', 'cuentas:ver', 'gastos:crear', 'gastos:ver'],
+  contador: ['conteos_de_caja:ver', 'cuentas:ver', 'gastos:ver'],
 } as const
 
 const MENOR: CuentaConSaldo = {
@@ -125,7 +125,7 @@ function comoRol(rol: keyof typeof PERMISOS) {
       return [CON_COMPROBANTE, SIN_COMPROBANTE, ENTRADA, ANULADO]
     if (url === '/gastos/por-tipo') return []
     if (url === '/proveedores') return []
-    if (url === '/arqueos') return []
+    if (url === '/conteos-de-caja') return []
     throw new Error(`ruta no mockeada: ${url}`)
   }) as never)
 }

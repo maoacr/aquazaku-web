@@ -131,7 +131,7 @@ describe('en la ficha del cliente, arriba va CUÁNDO', () => {
  * una venta a $3.800 se dibujaba igual que una a $10.000.
  *
  * Un control que exige acordarse no es un control — y son ventas como cualquier
- * otra: suman al total, al reporte y al arqueo. Esconder que se cobraron
+ * otra: suman al total, al reporte y al conteo. Esconder que se cobraron
  * distinto es esconderlo justo donde se iba a ver.
  */
 describe('una venta con precio escrito a mano', () => {

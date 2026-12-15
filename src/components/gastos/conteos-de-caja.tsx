@@ -3,21 +3,21 @@
 import { ClipboardCheck } from 'lucide-react'
 import { useActionState, useEffect, useId, useRef, useState } from 'react'
 import {
-  aprobarArqueoAction,
+  aprobarConteoDeCajaAction,
   type EstadoDeFormulario,
-  rechazarArqueoAction,
+  rechazarConteoDeCajaAction,
 } from '@/app/(app)/modulos/gastos/actions'
 import { FormError } from '@/components/auth/form-error'
 import { Modal } from '@/components/ui/modal'
 import { Encabezados, Etiqueta, Tabla, Td, Th } from '@/components/ui/tabla'
 import { Vacio } from '@/components/ui/vacio'
-import type { Arqueo, EstadoDeArqueo } from '@/lib/api-types'
+import type { ConteoDeCaja, EstadoDeConteoDeCaja } from '@/lib/api-types'
 import { useAvisoDeExito } from '@/lib/formulario-cliente'
 import { pesos } from '@/lib/plata'
 
 const INICIAL: EstadoDeFormulario = {}
 
-const ESTADO: Record<EstadoDeArqueo, { texto: string; tono: 'ok' | 'alerta' | 'neutro' }> = {
+const ESTADO: Record<EstadoDeConteoDeCaja, { texto: string; tono: 'ok' | 'alerta' | 'neutro' }> = {
   cuadrado: { texto: 'Cuadró', tono: 'ok' },
   pendiente: { texto: 'Pendiente', tono: 'alerta' },
   aprobado: { texto: 'Aprobado', tono: 'neutro' },
@@ -25,26 +25,26 @@ const ESTADO: Record<EstadoDeArqueo, { texto: string; tono: 'ok' | 'alerta' | 'n
 }
 
 /**
- * Los arqueos de caja — M17, tramo 2 (S3, S5, D4).
+ * Los conteos de caja de caja — M17, tramo 2 (S3, S5, D4).
  *
  * Una tabla y no tarjetas, por lo mismo que el libro: se recorre comparando
  * filas. Los pendientes se resaltan porque son lo único que pide algo: el
  * libro no se ajusta hasta que alguien los resuelve.
  *
- * Aprobar y rechazar solo aparecen con `arqueos:aprobar` (D3). El `pos` y el
+ * Aprobar y rechazar solo aparecen con `conteosDeCaja:aprobar` (D3). El `pos` y el
  * `contador` ven la misma lista sin un solo botón. Ocultar es cosmética: la
  * barrera es el 403 de `api/` (RN-ACC-02).
  */
-export function Arqueos({
-  arqueos,
+export function ConteosDeCaja({
+  conteosDeCaja,
   puedeAprobar = false,
 }: {
-  arqueos: Arqueo[]
+  conteosDeCaja: ConteoDeCaja[]
   puedeAprobar?: boolean
 }) {
-  if (arqueos.length === 0) {
+  if (conteosDeCaja.length === 0) {
     return (
-      <Vacio variante="primera-vez" icono={ClipboardCheck} titulo="Todavía no hay arqueos">
+      <Vacio variante="primera-vez" icono={ClipboardCheck} titulo="Todavía no hay conteos de caja">
         Acá van a aparecer los conteos de caja: cuánto se contó, cuánto decía el libro y si la
         diferencia ya se resolvió.
       </Vacio>
@@ -70,8 +70,8 @@ export function Arqueos({
       </Encabezados>
 
       <tbody>
-        {arqueos.map((a) => (
-          <Fila key={a.id} arqueo={a} puedeAprobar={puedeAprobar} />
+        {conteosDeCaja.map((a) => (
+          <Fila key={a.id} conteo={a} puedeAprobar={puedeAprobar} />
         ))}
       </tbody>
     </Tabla>
@@ -87,7 +87,7 @@ function diferenciaLeida(diferencia: string): string {
     : `Sobrante ${pesos(diferencia)}`
 }
 
-function Fila({ arqueo: a, puedeAprobar }: { arqueo: Arqueo; puedeAprobar: boolean }) {
+function Fila({ conteo: a, puedeAprobar }: { conteo: ConteoDeCaja; puedeAprobar: boolean }) {
   const pendiente = a.estado === 'pendiente'
   const estado = ESTADO[a.estado]
 
@@ -133,8 +133,8 @@ function Fila({ arqueo: a, puedeAprobar }: { arqueo: Arqueo; puedeAprobar: boole
         <Td>
           {pendiente ? (
             <div className="flex flex-wrap gap-2">
-              <Aprobar arqueo={a} />
-              <Rechazar arqueo={a} />
+              <Aprobar conteo={a} />
+              <Rechazar conteo={a} />
             </div>
           ) : null}
         </Td>
@@ -143,8 +143,8 @@ function Fila({ arqueo: a, puedeAprobar }: { arqueo: Arqueo; puedeAprobar: boole
   )
 }
 
-/** Lo que el modal dice del arqueo antes de confirmar. */
-function Resumen({ arqueo: a }: { arqueo: Arqueo }) {
+/** Lo que el modal dice del conteo antes de confirmar. */
+function Resumen({ conteo: a }: { conteo: ConteoDeCaja }) {
   return (
     <div className="grid gap-1">
       <p className="text-[15px] text-principal">
@@ -177,9 +177,9 @@ function useCerrarAlTerminar(estado: EstadoDeFormulario, cerrar: () => void) {
  * Un modal y no un clic directo: mueve plata y no se deshace. El modal dice
  * cuánto y en qué sentido antes de confirmar.
  */
-function Aprobar({ arqueo: a }: { arqueo: Arqueo }) {
+function Aprobar({ conteo: a }: { conteo: ConteoDeCaja }) {
   const [abierto, setAbierto] = useState(false)
-  const [estado, accion, enviando] = useActionState(aprobarArqueoAction, INICIAL)
+  const [estado, accion, enviando] = useActionState(aprobarConteoDeCajaAction, INICIAL)
   const idError = useId()
   const falta = a.diferencia.startsWith('-')
   const monto = pesos(falta ? a.diferencia.slice(1) : a.diferencia)
@@ -197,16 +197,16 @@ function Aprobar({ arqueo: a }: { arqueo: Arqueo }) {
         Aprobar
       </button>
 
-      <Modal abierto={abierto} cerrar={() => setAbierto(false)} titulo="Aprobar el arqueo">
+      <Modal abierto={abierto} cerrar={() => setAbierto(false)} titulo="Aprobar el conteo">
         <form action={accion} className="grid gap-4">
-          <input type="hidden" name="arqueoId" value={a.id} />
+          <input type="hidden" name="conteoId" value={a.id} />
 
-          <Resumen arqueo={a} />
+          <Resumen conteo={a} />
 
           <p className="text-[13px] text-secundario">
             {falta
-              ? `Aprobarlo saca ${monto} de ${a.cuenta} como faltante de arqueo. Si la caja no tiene esa plata, el sistema lo va a rechazar.`
-              : `Aprobarlo suma ${monto} a ${a.cuenta} como sobrante de arqueo.`}
+              ? `Aprobarlo saca ${monto} de ${a.cuenta} como faltante de conteo. Si la caja no tiene esa plata, el sistema lo va a rechazar.`
+              : `Aprobarlo suma ${monto} a ${a.cuenta} como sobrante de conteo.`}
           </p>
 
           <FormError id={idError}>{estado.error}</FormError>
@@ -235,9 +235,9 @@ function Aprobar({ arqueo: a }: { arqueo: Arqueo }) {
 }
 
 /** Rechazar — con nota obligatoria. El libro no se toca. */
-function Rechazar({ arqueo: a }: { arqueo: Arqueo }) {
+function Rechazar({ conteo: a }: { conteo: ConteoDeCaja }) {
   const [abierto, setAbierto] = useState(false)
-  const [estado, accion, enviando] = useActionState(rechazarArqueoAction, INICIAL)
+  const [estado, accion, enviando] = useActionState(rechazarConteoDeCajaAction, INICIAL)
   const idError = useId()
 
   useAvisoDeExito(estado)
@@ -253,14 +253,14 @@ function Rechazar({ arqueo: a }: { arqueo: Arqueo }) {
         Rechazar
       </button>
 
-      <Modal abierto={abierto} cerrar={() => setAbierto(false)} titulo="Rechazar el arqueo">
+      <Modal abierto={abierto} cerrar={() => setAbierto(false)} titulo="Rechazar el conteo">
         <form action={accion} className="grid gap-4">
-          <input type="hidden" name="arqueoId" value={a.id} />
+          <input type="hidden" name="conteoId" value={a.id} />
 
-          <Resumen arqueo={a} />
+          <Resumen conteo={a} />
 
           <p className="text-[13px] text-secundario">
-            Rechazarlo deja el libro como estaba. La caja se puede volver a arquear.
+            Rechazarlo deja el libro como estaba. La caja se puede volver a contar la caja.
           </p>
 
           <FormError id={idError}>{estado.error}</FormError>
@@ -275,13 +275,13 @@ function Rechazar({ arqueo: a }: { arqueo: Arqueo }) {
               className="aq-campo"
             />
             <span className="text-[12px] font-normal normal-case text-tenue">
-              Queda en el arqueo, para quien lo contó.
+              Queda en el conteo, para quien lo contó.
             </span>
           </label>
 
           <div className="flex flex-wrap gap-3">
             <button type="submit" disabled={enviando} className="aq-boton aq-boton-primario">
-              {enviando ? 'Rechazando…' : 'Rechazar el arqueo'}
+              {enviando ? 'Rechazando…' : 'Rechazar el conteo'}
             </button>
             <button
               type="button"

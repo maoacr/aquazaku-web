@@ -316,72 +316,72 @@ function siTrae(formData: FormData, campo: string): Record<string, string> {
 }
 
 /**
- * Arquear una caja — S3, D4.
+ * Contar una caja — S3, D4.
  *
- * Viajan los cuatro campos de `POST /arqueos`; el motivo solo si lo escribieron.
+ * Viajan los cuatro campos de `POST /conteos-de-caja`; el motivo solo si lo escribieron.
  * Que sea obligatorio con diferencia, que la cuenta sea una caja y que no haya
- * otro arqueo pendiente lo decide `api/`, y su mensaje pasa tal cual.
+ * otro conteo pendiente lo decide `api/`, y su mensaje pasa tal cual.
  *
  * Cualquier diferencia queda `pendiente`: el libro no se ajusta hasta que un
  * administrador lo apruebe (A1). El aviso de éxito lo dice para que nadie
  * busque el ajuste en el libro y crea que se perdió.
  */
-export async function arquearAction(
+export async function contarLaCajaAction(
   _previo: EstadoDeFormulario,
   formData: FormData,
 ): Promise<EstadoDeFormulario> {
   return enviar(
-    '/arqueos',
+    '/conteos-de-caja',
     {
       cuentaId: String(formData.get('cuentaId') ?? ''),
       contado: String(formData.get('contado') ?? ''),
       ocurridoEl: String(formData.get('ocurridoEl') ?? ''),
       ...siTrae(formData, 'motivo'),
     },
-    'No pudimos registrar el arqueo.',
+    'No pudimos registrar el conteo.',
     (r) => {
-      if (r.estado === 'cuadrado') return 'Arqueo registrado: la caja cuadra con el libro.'
+      if (r.estado === 'cuadrado') return 'ConteoDeCaja registrado: la caja cuadra con el libro.'
 
       const diferencia = String(r.diferencia ?? '')
       const cual = diferencia.startsWith('-') ? 'faltante' : 'sobrante'
 
-      return `Arqueo registrado con un ${cual} de ${pesos(diferencia.replace('-', ''))}. Espera la aprobación de un administrador.`
+      return `ConteoDeCaja registrado con un ${cual} de ${pesos(diferencia.replace('-', ''))}. Espera la aprobación de un administrador.`
     },
   )
 }
 
 /**
- * Aprobar un arqueo — escribe el ajuste en el libro (D4).
+ * Aprobar un conteo — escribe el ajuste en el libro (D4).
  *
  * La nota es opcional. Un faltante que dejaría la caja en negativo lo rechaza
  * `api/` (RN-GAS-03) y su mensaje queda en el modal.
  */
-export async function aprobarArqueoAction(
+export async function aprobarConteoDeCajaAction(
   _previo: EstadoDeFormulario,
   formData: FormData,
 ): Promise<EstadoDeFormulario> {
-  const id = String(formData.get('arqueoId') ?? '')
+  const id = String(formData.get('conteoId') ?? '')
 
   return enviar(
-    `/arqueos/${id}/aprobacion`,
+    `/conteos-de-caja/${id}/aprobacion`,
     siTrae(formData, 'nota'),
-    'No pudimos aprobar el arqueo.',
-    () => 'Arqueo aprobado: el libro quedó ajustado.',
+    'No pudimos aprobar el conteo.',
+    () => 'ConteoDeCaja aprobado: el libro quedó ajustado.',
   )
 }
 
-/** Rechazar un arqueo — con nota obligatoria, y sin tocar el libro (D4). */
-export async function rechazarArqueoAction(
+/** Rechazar un conteo — con nota obligatoria, y sin tocar el libro (D4). */
+export async function rechazarConteoDeCajaAction(
   _previo: EstadoDeFormulario,
   formData: FormData,
 ): Promise<EstadoDeFormulario> {
-  const id = String(formData.get('arqueoId') ?? '')
+  const id = String(formData.get('conteoId') ?? '')
 
   return enviar(
-    `/arqueos/${id}/rechazo`,
+    `/conteos-de-caja/${id}/rechazo`,
     { nota: String(formData.get('nota') ?? '') },
-    'No pudimos rechazar el arqueo.',
-    () => 'Arqueo rechazado: el libro no cambió.',
+    'No pudimos rechazar el conteo.',
+    () => 'ConteoDeCaja rechazado: el libro no cambió.',
   )
 }
 

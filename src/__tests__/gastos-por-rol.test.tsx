@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import GastosPage from '@/app/(app)/modulos/gastos/page'
-import type { Arqueo, CuentaConSaldo, MovimientoDeDinero } from '@/lib/api-types'
+import type { ConteoDeCaja, CuentaConSaldo, MovimientoDeDinero } from '@/lib/api-types'
 import { ApiError } from '@/lib/errors'
 
 vi.mock('@/lib/api-server', () => ({
@@ -19,9 +19,9 @@ vi.mock('@/app/(app)/modulos/gastos/actions', () => ({
   adjuntarComprobanteAction: vi.fn(),
   anularMovimientoAction: vi.fn(),
   anularTrasladoAction: vi.fn(),
-  aprobarArqueoAction: vi.fn(),
-  arquearAction: vi.fn(),
-  rechazarArqueoAction: vi.fn(),
+  aprobarConteoDeCajaAction: vi.fn(),
+  contarLaCajaAction: vi.fn(),
+  rechazarConteoDeCajaAction: vi.fn(),
   cambiarEstadoDeCuentaAction: vi.fn(),
   crearCuentaBancariaAction: vi.fn(),
   registrarGastoAction: vi.fn(),
@@ -46,9 +46,9 @@ const { redirect } = await import('next/navigation')
 
 const PERMISOS = {
   admin: [
-    'arqueos:aprobar',
-    'arqueos:crear',
-    'arqueos:ver',
+    'conteos_de_caja:aprobar',
+    'conteos_de_caja:crear',
+    'conteos_de_caja:ver',
     'cuentas:crear',
     'cuentas:desactivar',
     'cuentas:editar',
@@ -59,8 +59,8 @@ const PERMISOS = {
     'gastos:trasladar',
     'gastos:ver',
   ],
-  pos: ['arqueos:crear', 'arqueos:ver', 'cuentas:ver', 'gastos:crear', 'gastos:ver'],
-  contador: ['arqueos:ver', 'cuentas:ver', 'gastos:ver'],
+  pos: ['conteos_de_caja:crear', 'conteos_de_caja:ver', 'cuentas:ver', 'gastos:crear', 'gastos:ver'],
+  contador: ['conteos_de_caja:ver', 'cuentas:ver', 'gastos:ver'],
 } as const
 
 const cuenta = (
@@ -117,8 +117,8 @@ const ENTRADA = mov({
   cuentaContraparteId: MAYOR.id,
 })
 
-/** Un arqueo de la caja menor con faltante, esperando al admin (D4). */
-const PENDIENTE: Arqueo = {
+/** Un conteo de la caja menor con faltante, esperando al admin (D4). */
+const PENDIENTE: ConteoDeCaja = {
   id: 'ar-1',
   cuentaId: MENOR.id,
   cuenta: MENOR.nombre,
@@ -153,7 +153,7 @@ function comoRol(rol: keyof typeof PERMISOS, cuentas: CuentaConSaldo[]) {
     if (url.startsWith('/gastos/movimientos')) return [mov({}), ENTRADA]
     if (url === '/gastos/por-tipo') return [{ tipoDeEgreso: 'otro', total: '20000.00', cuantos: 1 }]
     if (url === '/proveedores') return []
-    if (url === '/arqueos') return [PENDIENTE]
+    if (url === '/conteos-de-caja') return [PENDIENTE]
     throw new Error(`ruta no mockeada: ${url}`)
   }) as never)
 }
@@ -181,13 +181,13 @@ describe('admin', () => {
     expect(screen.getByText('Traslado desde Caja mayor')).toBeInTheDocument()
   })
 
-  it('arquea y resuelve los arqueos pendientes', async () => {
+  it('arquea y resuelve los conteos de caja pendientes', async () => {
     comoRol('admin', [MAYOR, MENOR, BANCO])
 
     render(await GastosPage())
 
-    expect(boton(/Arquear caja/)).toBeInTheDocument()
-    expect(titulo(/Arqueos de caja/)).toBeInTheDocument()
+    expect(boton(/Contar la caja/)).toBeInTheDocument()
+    expect(titulo(/Conteos de caja/)).toBeInTheDocument()
     expect(screen.getByText('Paula Caja')).toBeInTheDocument()
     expect(boton('Aprobar')).toBeInTheDocument()
     expect(boton('Rechazar')).toBeInTheDocument()
@@ -220,13 +220,13 @@ describe('pos', () => {
     expect(screen.getByText('Traslado desde otra cuenta')).toBeInTheDocument()
   })
 
-  it('arquea su caja menor y ve sus arqueos, pero no los aprueba', async () => {
+  it('arquea su caja menor y ve sus conteos, pero no los aprueba', async () => {
     comoRol('pos', [MENOR])
 
     render(await GastosPage())
 
-    expect(boton(/Arquear caja/)).toBeInTheDocument()
-    expect(titulo(/Arqueos de caja/)).toBeInTheDocument()
+    expect(boton(/Contar la caja/)).toBeInTheDocument()
+    expect(titulo(/Conteos de caja/)).toBeInTheDocument()
     expect(screen.getByText('Paula Caja')).toBeInTheDocument()
     expect(boton('Aprobar')).not.toBeInTheDocument()
     expect(boton('Rechazar')).not.toBeInTheDocument()
@@ -242,7 +242,7 @@ describe('contador', () => {
     expect(titulo(/En qué se fue la plata/)).toBeInTheDocument()
     expect(screen.getByText('Bolsas de basura')).toBeInTheDocument()
     expect(screen.getAllByText('Bancolombia ahorros').length).toBeGreaterThan(0)
-    expect(titulo(/Arqueos de caja/)).toBeInTheDocument()
+    expect(titulo(/Conteos de caja/)).toBeInTheDocument()
     expect(screen.getByText('Paula Caja')).toBeInTheDocument()
 
     expect(screen.queryAllByRole('button')).toHaveLength(0)

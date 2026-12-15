@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  aprobarArqueoAction,
-  arquearAction,
-  rechazarArqueoAction,
+  aprobarConteoDeCajaAction,
+  contarLaCajaAction,
+  rechazarConteoDeCajaAction,
 } from '@/app/(app)/modulos/gastos/actions'
 
 vi.mock('@/lib/api-server', () => ({ apiServerFetch: vi.fn(), apiServerFetchRaw: vi.fn() }))
@@ -12,9 +12,9 @@ const { apiServerFetchRaw } = await import('@/lib/api-server')
 const { revalidatePath } = await import('next/cache')
 
 /**
- * El arqueo de cajas — M17, tramo 2 (S3, D4).
+ * El conteo de cajas — M17, tramo 2 (S3, D4).
  *
- * Lo que puede romperse en silencio es la ruta y el cuerpo: un arqueo que no
+ * Lo que puede romperse en silencio es la ruta y el cuerpo: un conteo que no
  * llega con su `contado` no tiene qué comparar, y una aprobación mandada a la
  * ruta del rechazo deja el libro sin ajustar.
  */
@@ -60,11 +60,11 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-describe('arquear una caja', () => {
-  it('con diferencia: POST /arqueos con los cuatro campos', async () => {
+describe('contar la caja una caja', () => {
+  it('con diferencia: POST /conteos-de-caja con los cuatro campos', async () => {
     respondeSiempre(201, PENDIENTE)
 
-    await arquearAction(
+    await contarLaCajaAction(
       {},
       form({
         cuentaId: MENOR,
@@ -75,7 +75,7 @@ describe('arquear una caja', () => {
     )
 
     expect(loQueViajo()).toEqual({
-      url: '/arqueos',
+      url: '/conteos-de-caja',
       metodo: 'POST',
       cuerpo: {
         cuentaId: MENOR,
@@ -89,7 +89,7 @@ describe('arquear una caja', () => {
   it('cuadrado: el motivo vacío no viaja', async () => {
     respondeSiempre(201, { ...PENDIENTE, contado: '300000.00', diferencia: '0.00', estado: 'cuadrado' })
 
-    await arquearAction(
+    await contarLaCajaAction(
       {},
       form({ cuentaId: MENOR, contado: '300000', ocurridoEl: '2026-11-10', motivo: '  ' }),
     )
@@ -104,12 +104,12 @@ describe('arquear una caja', () => {
   it('cuadrado: el éxito lo dice y revalida', async () => {
     respondeSiempre(201, { ...PENDIENTE, contado: '300000.00', diferencia: '0.00', estado: 'cuadrado' })
 
-    const estado = await arquearAction(
+    const estado = await contarLaCajaAction(
       {},
       form({ cuentaId: MENOR, contado: '300000', ocurridoEl: '2026-11-10' }),
     )
 
-    expect(estado.ok).toBe('Arqueo registrado: la caja cuadra con el libro.')
+    expect(estado.ok).toBe('ConteoDeCaja registrado: la caja cuadra con el libro.')
     expect(estado.token).toBeTruthy()
     expect(revalidatePath).toHaveBeenCalledWith('/modulos/gastos')
   })
@@ -117,27 +117,27 @@ describe('arquear una caja', () => {
   it('con diferencia: el éxito dice que espera la aprobación', async () => {
     respondeSiempre(201, PENDIENTE)
 
-    const estado = await arquearAction(
+    const estado = await contarLaCajaAction(
       {},
       form({ cuentaId: MENOR, contado: '295000', ocurridoEl: '2026-11-10', motivo: 'no cuadró' }),
     )
 
-    expect(estado.ok).toMatch(/^Arqueo registrado con un faltante de \$\s?5\.000\./)
+    expect(estado.ok).toMatch(/^ConteoDeCaja registrado con un faltante de \$\s?5\.000\./)
     expect(estado.ok).toContain('Espera la aprobación de un administrador.')
   })
 
   it('un rechazo de `api/` pasa con su mensaje y no revalida', async () => {
     respondeSiempre(409, {
-      code: 'ARQUEO_PENDIENTE',
-      mensaje: 'Caja menor ya tiene un arqueo pendiente de aprobación',
+      code: 'CONTEO_PENDIENTE',
+      mensaje: 'Caja menor ya tiene un conteo pendiente de aprobación',
     })
 
-    const estado = await arquearAction(
+    const estado = await contarLaCajaAction(
       {},
       form({ cuentaId: MENOR, contado: '295000', ocurridoEl: '2026-11-10', motivo: 'no cuadró' }),
     )
 
-    expect(estado.error).toBe('Caja menor ya tiene un arqueo pendiente de aprobación')
+    expect(estado.error).toBe('Caja menor ya tiene un conteo pendiente de aprobación')
     expect(estado.ok).toBeUndefined()
     expect(estado.token).toBeUndefined()
     expect(revalidatePath).not.toHaveBeenCalled()
@@ -148,23 +148,23 @@ describe('arquear una caja', () => {
       async () => new Response('502 Bad Gateway', { status: 502 }),
     )
 
-    const estado = await arquearAction(
+    const estado = await contarLaCajaAction(
       {},
       form({ cuentaId: MENOR, contado: '1', ocurridoEl: '2026-11-10' }),
     )
 
-    expect(estado.error).toBe('No pudimos registrar el arqueo.')
+    expect(estado.error).toBe('No pudimos registrar el conteo.')
   })
 })
 
-describe('aprobar un arqueo', () => {
-  it('POST /arqueos/:id/aprobacion con la nota', async () => {
+describe('aprobar un conteo', () => {
+  it('POST /conteos-de-caja/:id/aprobacion con la nota', async () => {
     respondeSiempre(200, { ...PENDIENTE, estado: 'aprobado' })
 
-    await aprobarArqueoAction({}, form({ arqueoId: 'ar-1', nota: 'Revisado con la cajera' }))
+    await aprobarConteoDeCajaAction({}, form({ conteoId: 'ar-1', nota: 'Revisado con la cajera' }))
 
     expect(loQueViajo()).toEqual({
-      url: '/arqueos/ar-1/aprobacion',
+      url: '/conteos-de-caja/ar-1/aprobacion',
       metodo: 'POST',
       cuerpo: { nota: 'Revisado con la cajera' },
     })
@@ -173,7 +173,7 @@ describe('aprobar un arqueo', () => {
   it('sin nota viaja un cuerpo vacío', async () => {
     respondeSiempre(200, { ...PENDIENTE, estado: 'aprobado' })
 
-    await aprobarArqueoAction({}, form({ arqueoId: 'ar-1', nota: '' }))
+    await aprobarConteoDeCajaAction({}, form({ conteoId: 'ar-1', nota: '' }))
 
     expect(loQueViajo().cuerpo).toEqual({})
   })
@@ -181,9 +181,9 @@ describe('aprobar un arqueo', () => {
   it('el éxito lo dice y revalida', async () => {
     respondeSiempre(200, { ...PENDIENTE, estado: 'aprobado' })
 
-    const estado = await aprobarArqueoAction({}, form({ arqueoId: 'ar-1' }))
+    const estado = await aprobarConteoDeCajaAction({}, form({ conteoId: 'ar-1' }))
 
-    expect(estado.ok).toBe('Arqueo aprobado: el libro quedó ajustado.')
+    expect(estado.ok).toBe('ConteoDeCaja aprobado: el libro quedó ajustado.')
     expect(revalidatePath).toHaveBeenCalledWith('/modulos/gastos')
   })
 
@@ -193,21 +193,21 @@ describe('aprobar un arqueo', () => {
       mensaje: 'el faltante de 5000.00 dejaría Caja menor en -2000.00',
     })
 
-    const estado = await aprobarArqueoAction({}, form({ arqueoId: 'ar-1' }))
+    const estado = await aprobarConteoDeCajaAction({}, form({ conteoId: 'ar-1' }))
 
     expect(estado.error).toBe('el faltante de 5000.00 dejaría Caja menor en -2000.00')
     expect(revalidatePath).not.toHaveBeenCalled()
   })
 })
 
-describe('rechazar un arqueo', () => {
-  it('POST /arqueos/:id/rechazo con la nota', async () => {
+describe('rechazar un conteo', () => {
+  it('POST /conteos-de-caja/:id/rechazo con la nota', async () => {
     respondeSiempre(200, { ...PENDIENTE, estado: 'rechazado' })
 
-    await rechazarArqueoAction({}, form({ arqueoId: 'ar-1', nota: 'Se contó mal, repetir' }))
+    await rechazarConteoDeCajaAction({}, form({ conteoId: 'ar-1', nota: 'Se contó mal, repetir' }))
 
     expect(loQueViajo()).toEqual({
-      url: '/arqueos/ar-1/rechazo',
+      url: '/conteos-de-caja/ar-1/rechazo',
       metodo: 'POST',
       cuerpo: { nota: 'Se contó mal, repetir' },
     })
@@ -216,18 +216,18 @@ describe('rechazar un arqueo', () => {
   it('el éxito lo dice y revalida', async () => {
     respondeSiempre(200, { ...PENDIENTE, estado: 'rechazado' })
 
-    const estado = await rechazarArqueoAction({}, form({ arqueoId: 'ar-1', nota: 'repetir' }))
+    const estado = await rechazarConteoDeCajaAction({}, form({ conteoId: 'ar-1', nota: 'repetir' }))
 
-    expect(estado.ok).toBe('Arqueo rechazado: el libro no cambió.')
+    expect(estado.ok).toBe('ConteoDeCaja rechazado: el libro no cambió.')
     expect(revalidatePath).toHaveBeenCalledWith('/modulos/gastos')
   })
 
   it('un rechazo de `api/` pasa con su mensaje', async () => {
-    respondeSiempre(409, { code: 'ARQUEO_RESUELTO', mensaje: 'el arqueo ya fue resuelto' })
+    respondeSiempre(409, { code: 'CONTEO_RESUELTO', mensaje: 'el conteo ya fue resuelto' })
 
-    const estado = await rechazarArqueoAction({}, form({ arqueoId: 'ar-1', nota: 'repetir' }))
+    const estado = await rechazarConteoDeCajaAction({}, form({ conteoId: 'ar-1', nota: 'repetir' }))
 
-    expect(estado.error).toBe('el arqueo ya fue resuelto')
+    expect(estado.error).toBe('el conteo ya fue resuelto')
     expect(revalidatePath).not.toHaveBeenCalled()
   })
 })

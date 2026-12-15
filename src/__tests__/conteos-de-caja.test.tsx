@@ -1,26 +1,26 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { Arquear } from '@/components/gastos/arquear'
-import { Arqueos } from '@/components/gastos/arqueos'
+import { ContarLaCaja } from '@/components/gastos/contar-la-caja'
+import { ConteosDeCaja } from '@/components/gastos/conteos-de-caja'
 import { Libro } from '@/components/gastos/libro'
-import type { Arqueo, CuentaConSaldo, MovimientoDeDinero } from '@/lib/api-types'
+import type { ConteoDeCaja, CuentaConSaldo, MovimientoDeDinero } from '@/lib/api-types'
 
 vi.mock('@/lib/api-server', () => ({ apiServerFetchRaw: vi.fn() }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/app/(app)/modulos/gastos/actions', () => ({
-  arquearAction: vi.fn(async () => ({})),
-  aprobarArqueoAction: vi.fn(async () => ({})),
-  rechazarArqueoAction: vi.fn(async () => ({})),
+  contarLaCajaAction: vi.fn(async () => ({})),
+  aprobarConteoDeCajaAction: vi.fn(async () => ({})),
+  rechazarConteoDeCajaAction: vi.fn(async () => ({})),
   anularMovimientoAction: vi.fn(async () => ({})),
   anularTrasladoAction: vi.fn(async () => ({})),
 }))
 
-const { arquearAction, aprobarArqueoAction, rechazarArqueoAction, anularMovimientoAction } =
+const { contarLaCajaAction, aprobarConteoDeCajaAction, rechazarConteoDeCajaAction, anularMovimientoAction } =
   await import('@/app/(app)/modulos/gastos/actions')
 
 /**
- * El arqueo de cajas en la pantalla — M17, tramo 2 (S3, S5, D3, D4).
+ * El conteo de cajas en la pantalla — M17, tramo 2 (S3, S5, D3, D4).
  *
  * Como en los demás tests de gastos, se aprieta el botón: lo que se afirma es
  * lo que el formulario le pasa al Server Action, campo por campo.
@@ -46,7 +46,7 @@ const CERRADA = { ...cuenta('c-cerrada', 'Caja vieja', 'caja_menor', '0.00'), ac
 
 const HOY = '2026-11-12'
 
-const arqueo = (parcial: Partial<Arqueo>): Arqueo => ({
+const conteo = (parcial: Partial<ConteoDeCaja>): ConteoDeCaja => ({
   id: 'ar-1',
   cuentaId: MENOR.id,
   cuenta: MENOR.nombre,
@@ -67,8 +67,8 @@ const arqueo = (parcial: Partial<Arqueo>): Arqueo => ({
   ...parcial,
 })
 
-const PENDIENTE = arqueo({})
-const APROBADO = arqueo({
+const PENDIENTE = conteo({})
+const APROBADO = conteo({
   id: 'ar-2',
   cuentaId: MAYOR.id,
   cuenta: MAYOR.nombre,
@@ -86,28 +86,28 @@ const APROBADO = arqueo({
 
 afterEach(() => {
   vi.clearAllMocks()
-  vi.mocked(arquearAction).mockImplementation(async () => ({}))
-  vi.mocked(aprobarArqueoAction).mockImplementation(async () => ({}))
-  vi.mocked(rechazarArqueoAction).mockImplementation(async () => ({}))
+  vi.mocked(contarLaCajaAction).mockImplementation(async () => ({}))
+  vi.mocked(aprobarConteoDeCajaAction).mockImplementation(async () => ({}))
+  vi.mocked(rechazarConteoDeCajaAction).mockImplementation(async () => ({}))
 })
 
-function enviadoA(accion: typeof arquearAction): Record<string, string> {
+function enviadoA(accion: typeof contarLaCajaAction): Record<string, string> {
   const fd = vi.mocked(accion).mock.calls[0]?.[1] as FormData
   return Object.fromEntries([...fd.entries()].map(([k, v]) => [k, String(v)]))
 }
 
-describe('arquear una caja', () => {
+describe('contar la caja una caja', () => {
   async function abrir(cuentas: CuentaConSaldo[] = [MAYOR, MENOR, BANCO, CERRADA]) {
-    render(<Arquear cuentas={cuentas} hoy={HOY} />)
-    await userEvent.click(screen.getByRole('button', { name: /Arquear caja/ }))
+    render(<ContarLaCaja cuentas={cuentas} hoy={HOY} />)
+    await userEvent.click(screen.getByRole('button', { name: /Contar la caja/ }))
   }
 
   it('abre el modal, y antes de abrirlo el formulario no está', async () => {
-    render(<Arquear cuentas={[MENOR]} hoy={HOY} />)
+    render(<ContarLaCaja cuentas={[MENOR]} hoy={HOY} />)
 
     expect(screen.queryByLabelText(/Qué caja/)).not.toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: /Arquear caja/ }))
+    await userEvent.click(screen.getByRole('button', { name: /Contar la caja/ }))
 
     expect(screen.getByLabelText(/Qué caja/)).toBeInTheDocument()
   })
@@ -122,7 +122,7 @@ describe('arquear una caja', () => {
     expect(valores).toEqual(['', MAYOR.id, MENOR.id])
   })
 
-  it('el pos, que solo ve la caja menor, solo puede arquear esa', async () => {
+  it('el pos, que solo ve la caja menor, solo puede contar la caja esa', async () => {
     await abrir([MENOR])
 
     const valores = within(screen.getByLabelText(/Qué caja/))
@@ -132,10 +132,10 @@ describe('arquear una caja', () => {
     expect(valores).toEqual(['', MENOR.id])
   })
 
-  it('sin cajas para arquear el botón se apaga', () => {
-    render(<Arquear cuentas={[BANCO]} hoy={HOY} />)
+  it('sin cajas para contar la caja el botón se apaga', () => {
+    render(<ContarLaCaja cuentas={[BANCO]} hoy={HOY} />)
 
-    expect(screen.getByRole('button', { name: /Arquear caja/ })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /Contar la caja/ })).toBeDisabled()
   })
 
   it('muestra lo que dice el libro de la caja elegida', async () => {
@@ -155,9 +155,9 @@ describe('arquear una caja', () => {
     expect(screen.getByText('Cuadra con el libro.')).toBeInTheDocument()
     expect(screen.queryByLabelText(/Por qué no cuadra/)).not.toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Registrar el arqueo' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Registrar el conteo' }))
 
-    expect(enviadoA(arquearAction)).toEqual({
+    expect(enviadoA(contarLaCajaAction)).toEqual({
       cuentaId: MENOR.id,
       contado: '300000',
       ocurridoEl: HOY,
@@ -190,9 +190,9 @@ describe('arquear una caja', () => {
 
     await userEvent.selectOptions(screen.getByLabelText(/Qué caja/), MENOR.id)
     await userEvent.type(screen.getByLabelText(/Cuánto contó/), '295000')
-    await userEvent.click(screen.getByRole('button', { name: 'Registrar el arqueo' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Registrar el conteo' }))
 
-    expect(arquearAction).not.toHaveBeenCalled()
+    expect(contarLaCajaAction).not.toHaveBeenCalled()
   })
 
   it('con diferencia manda el motivo', async () => {
@@ -204,9 +204,9 @@ describe('arquear una caja', () => {
       screen.getByLabelText(/Por qué no cuadra/),
       'Faltó el vuelto de un botellón',
     )
-    await userEvent.click(screen.getByRole('button', { name: 'Registrar el arqueo' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Registrar el conteo' }))
 
-    expect(enviadoA(arquearAction)).toEqual({
+    expect(enviadoA(contarLaCajaAction)).toEqual({
       cuentaId: MENOR.id,
       contado: '295000',
       ocurridoEl: HOY,
@@ -215,28 +215,28 @@ describe('arquear una caja', () => {
   })
 
   it('con un error se queda abierto y muestra el mensaje de `api/`', async () => {
-    vi.mocked(arquearAction).mockResolvedValue({
-      error: 'Caja menor ya tiene un arqueo pendiente de aprobación',
+    vi.mocked(contarLaCajaAction).mockResolvedValue({
+      error: 'Caja menor ya tiene un conteo pendiente de aprobación',
     })
     await abrir()
 
     await userEvent.selectOptions(screen.getByLabelText(/Qué caja/), MENOR.id)
     await userEvent.type(screen.getByLabelText(/Cuánto contó/), '300000')
-    await userEvent.click(screen.getByRole('button', { name: 'Registrar el arqueo' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Registrar el conteo' }))
 
     expect(
-      screen.getByText('Caja menor ya tiene un arqueo pendiente de aprobación'),
+      screen.getByText('Caja menor ya tiene un conteo pendiente de aprobación'),
     ).toBeInTheDocument()
     expect(screen.getByLabelText(/Qué caja/)).toBeInTheDocument()
   })
 
-  it('se cierra cuando el arqueo quedó registrado', async () => {
-    vi.mocked(arquearAction).mockResolvedValue({ ok: 'Listo', token: 't-1' })
+  it('se cierra cuando el conteo quedó registrado', async () => {
+    vi.mocked(contarLaCajaAction).mockResolvedValue({ ok: 'Listo', token: 't-1' })
     await abrir()
 
     await userEvent.selectOptions(screen.getByLabelText(/Qué caja/), MENOR.id)
     await userEvent.type(screen.getByLabelText(/Cuánto contó/), '300000')
-    await userEvent.click(screen.getByRole('button', { name: 'Registrar el arqueo' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Registrar el conteo' }))
 
     await waitFor(() => {
       expect(screen.queryByLabelText(/Qué caja/)).not.toBeInTheDocument()
@@ -244,9 +244,9 @@ describe('arquear una caja', () => {
   })
 })
 
-describe('la lista de arqueos', () => {
+describe('la lista de conteos de caja', () => {
   it('cada fila dice caja, fecha, contado, libro, diferencia, estado y quiénes', () => {
-    render(<Arqueos arqueos={[PENDIENTE, APROBADO]} />)
+    render(<ConteosDeCaja conteosDeCaja={[PENDIENTE, APROBADO]} />)
 
     const [, filaPendiente, filaAprobado] = screen.getAllByRole('row')
 
@@ -265,7 +265,7 @@ describe('la lista de arqueos', () => {
   })
 
   it('los pendientes se resaltan', () => {
-    render(<Arqueos arqueos={[PENDIENTE, APROBADO]} />)
+    render(<ConteosDeCaja conteosDeCaja={[PENDIENTE, APROBADO]} />)
 
     const [, filaPendiente, filaAprobado] = screen.getAllByRole('row')
 
@@ -274,36 +274,36 @@ describe('la lista de arqueos', () => {
   })
 
   it('sin permiso de aprobar no hay ni un botón', () => {
-    render(<Arqueos arqueos={[PENDIENTE, APROBADO]} />)
+    render(<ConteosDeCaja conteosDeCaja={[PENDIENTE, APROBADO]} />)
 
     expect(screen.queryAllByRole('button')).toHaveLength(0)
   })
 
   it('con permiso, solo los pendientes ofrecen aprobar y rechazar', () => {
-    render(<Arqueos arqueos={[PENDIENTE, APROBADO]} puedeAprobar />)
+    render(<ConteosDeCaja conteosDeCaja={[PENDIENTE, APROBADO]} puedeAprobar />)
 
     expect(screen.getAllByRole('button', { name: 'Aprobar' })).toHaveLength(1)
     expect(screen.getAllByRole('button', { name: 'Rechazar' })).toHaveLength(1)
   })
 
   it('aprobar pide confirmación, con nota opcional', async () => {
-    render(<Arqueos arqueos={[PENDIENTE]} puedeAprobar />)
+    render(<ConteosDeCaja conteosDeCaja={[PENDIENTE]} puedeAprobar />)
 
     await userEvent.click(screen.getByRole('button', { name: 'Aprobar' }))
 
-    expect(aprobarArqueoAction).not.toHaveBeenCalled()
+    expect(aprobarConteoDeCajaAction).not.toHaveBeenCalled()
     expect(screen.getByLabelText(/Nota/)).not.toBeRequired()
 
     await userEvent.click(screen.getByRole('button', { name: 'Aprobar y ajustar el libro' }))
 
-    expect(enviadoA(aprobarArqueoAction)).toEqual({ arqueoId: 'ar-1', nota: '' })
+    expect(enviadoA(aprobarConteoDeCajaAction)).toEqual({ conteoId: 'ar-1', nota: '' })
   })
 
   it('si `api/` rechaza la aprobación, el mensaje queda en el modal', async () => {
-    vi.mocked(aprobarArqueoAction).mockResolvedValue({
+    vi.mocked(aprobarConteoDeCajaAction).mockResolvedValue({
       error: 'el faltante de 5000.00 dejaría Caja menor en -2000.00',
     })
-    render(<Arqueos arqueos={[PENDIENTE]} puedeAprobar />)
+    render(<ConteosDeCaja conteosDeCaja={[PENDIENTE]} puedeAprobar />)
 
     await userEvent.click(screen.getByRole('button', { name: 'Aprobar' }))
     await userEvent.click(screen.getByRole('button', { name: 'Aprobar y ajustar el libro' }))
@@ -314,41 +314,41 @@ describe('la lista de arqueos', () => {
   })
 
   it('rechazar exige nota', async () => {
-    render(<Arqueos arqueos={[PENDIENTE]} puedeAprobar />)
+    render(<ConteosDeCaja conteosDeCaja={[PENDIENTE]} puedeAprobar />)
 
     await userEvent.click(screen.getByRole('button', { name: 'Rechazar' }))
 
     expect(screen.getByLabelText(/Por qué se rechaza/)).toBeRequired()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Rechazar el arqueo' }))
-    expect(rechazarArqueoAction).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Rechazar el conteo' }))
+    expect(rechazarConteoDeCajaAction).not.toHaveBeenCalled()
 
     await userEvent.type(screen.getByLabelText(/Por qué se rechaza/), 'Se contó mal, repetir')
-    await userEvent.click(screen.getByRole('button', { name: 'Rechazar el arqueo' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Rechazar el conteo' }))
 
-    expect(enviadoA(rechazarArqueoAction)).toEqual({
-      arqueoId: 'ar-1',
+    expect(enviadoA(rechazarConteoDeCajaAction)).toEqual({
+      conteoId: 'ar-1',
       nota: 'Se contó mal, repetir',
     })
   })
 
-  it('sin arqueos lo dice', () => {
-    render(<Arqueos arqueos={[]} />)
+  it('sin conteos de caja lo dice', () => {
+    render(<ConteosDeCaja conteosDeCaja={[]} />)
 
-    expect(screen.getByText('Todavía no hay arqueos')).toBeInTheDocument()
+    expect(screen.getByText('Todavía no hay conteos de caja')).toBeInTheDocument()
   })
 })
 
-describe('el libro con ajustes de arqueo', () => {
-  const ajuste = (tipo: 'sobrante_de_arqueo' | 'faltante_de_arqueo'): MovimientoDeDinero => ({
+describe('el libro con ajustes de conteo', () => {
+  const ajuste = (tipo: 'sobrante_de_conteo' | 'faltante_de_conteo'): MovimientoDeDinero => ({
     id: `m-${tipo}`,
     cuentaId: MENOR.id,
     cuenta: MENOR.nombre,
     tipo,
     monto: '5000.00',
-    efecto: tipo === 'faltante_de_arqueo' ? '-5000.00' : '5000.00',
+    efecto: tipo === 'faltante_de_conteo' ? '-5000.00' : '5000.00',
     ocurridoEl: '2026-11-11',
-    concepto: 'Arqueo de caja',
+    concepto: 'ConteoDeCaja de caja',
     tipoDeEgreso: null,
     tipoDeIngreso: null,
     proveedor: null,
@@ -361,22 +361,22 @@ describe('el libro con ajustes de arqueo', () => {
     createdAt: '2026-11-11T23:00:00.000Z',
   })
 
-  it('se nombran como sobrante y faltante de arqueo', () => {
+  it('se nombran como sobrante y faltante de conteo', () => {
     render(
       <Libro
-        movimientos={[ajuste('sobrante_de_arqueo'), ajuste('faltante_de_arqueo')]}
+        movimientos={[ajuste('sobrante_de_conteo'), ajuste('faltante_de_conteo')]}
         cuentas={[MENOR]}
       />,
     )
 
-    expect(screen.getByText('Sobrante de arqueo')).toBeInTheDocument()
-    expect(screen.getByText('Faltante de arqueo')).toBeInTheDocument()
+    expect(screen.getByText('Sobrante de conteo')).toBeInTheDocument()
+    expect(screen.getByText('Faltante de conteo')).toBeInTheDocument()
   })
 
   it('no ofrecen la anulación suelta, ni con permiso de anular', () => {
     render(
       <Libro
-        movimientos={[ajuste('sobrante_de_arqueo'), ajuste('faltante_de_arqueo')]}
+        movimientos={[ajuste('sobrante_de_conteo'), ajuste('faltante_de_conteo')]}
         cuentas={[MENOR]}
         puedeAnular
         puedeAnularTraslados

@@ -43,7 +43,7 @@ const INICIAL: EstadoDeFormulario = {}
  * se anula con `gastos:trasladar` y el resto con `gastos:anular`, que son los
  * permisos que pide cada ruta de `api/`.
  *
- * El ajuste de un arqueo (`sobrante_de_arqueo` / `faltante_de_arqueo`) no se
+ * El ajuste de un conteo (`sobrante_de_conteo` / `faltante_de_conteo`) no se
  * anula suelto: `api/` lo rechaza con 409, igual que una pata de traslado (D4).
  * Es la resolución de un conteo aprobado, no un movimiento por su cuenta.
  *
@@ -113,7 +113,7 @@ export function Libro({
               m.cuentaContraparteId ? (nombres.get(m.cuentaContraparteId) ?? null) : null
             }
             puedeAnular={
-              esAjusteDeArqueo(m) ? false : m.trasladoId ? puedeAnularTraslados : puedeAnular
+              esAjusteDeConteo(m) ? false : m.trasladoId ? puedeAnularTraslados : puedeAnular
             }
             puedeAdjuntar={puedeAdjuntar && m.tipo === 'egreso' && !m.anulado && !m.tieneComprobante}
           />
@@ -123,8 +123,8 @@ export function Libro({
   )
 }
 
-function esAjusteDeArqueo(m: MovimientoDeDinero): boolean {
-  return m.tipo === 'sobrante_de_arqueo' || m.tipo === 'faltante_de_arqueo'
+function esAjusteDeConteo(m: MovimientoDeDinero): boolean {
+  return m.tipo === 'sobrante_de_conteo' || m.tipo === 'faltante_de_conteo'
 }
 
 function Fila({
@@ -212,8 +212,8 @@ function comoSeLlama(m: MovimientoDeDinero, contraparte: string | null): string 
   if (m.tipo === 'saldo_inicial') return 'Saldo inicial'
   if (m.tipo === 'traslado_salida') return `Traslado a ${contraparte ?? 'otra cuenta'}`
   if (m.tipo === 'traslado_entrada') return `Traslado desde ${contraparte ?? 'otra cuenta'}`
-  if (m.tipo === 'sobrante_de_arqueo') return 'Sobrante de arqueo'
-  if (m.tipo === 'faltante_de_arqueo') return 'Faltante de arqueo'
+  if (m.tipo === 'sobrante_de_conteo') return 'Sobrante de conteo'
+  if (m.tipo === 'faltante_de_conteo') return 'Faltante de conteo'
 
   return m.tipo
 }

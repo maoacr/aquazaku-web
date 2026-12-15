@@ -1047,7 +1047,10 @@ export type TipoDeIngreso =
 
 export type TipoDeCuentaDeDinero = 'caja_menor' | 'caja_mayor' | 'banco'
 
-/** Los tipos que el tramo 1 sabe escribir. Traslados y arqueos son el tramo 2. */
+/**
+ * Los tipos del libro. Los traslados escriben dos patas; un arqueo aprobado
+ * escribe un `sobrante_de_arqueo` o un `faltante_de_arqueo` (D4).
+ */
 export type TipoDeMovimientoDeDinero =
   | 'saldo_inicial'
   | 'ingreso'
@@ -1095,9 +1098,81 @@ export interface MovimientoDeDinero {
   proveedor: string | null
   beneficiario: string | null
   numeroDeFactura: string | null
+  /** Agrupa las dos patas de un traslado. `null` si no es un traslado — S2. */
+  trasladoId: string | null
+  /** La cuenta del otro lado del traslado. `null` si no es un traslado. */
+  cuentaContraparteId: string | null
   anulado: boolean
   motivoAnulacion: string | null
+  /**
+   * Si tiene un comprobante adjunto — S4, D5. Opcional porque un `api/`
+   * anterior al tramo 2 no lo manda: ausente se lee como «sin comprobante».
+   */
+  tieneComprobante?: boolean
   createdAt: string
+}
+
+/**
+ * Un egreso vigente con el mismo número de factura — lo que trae el 409
+ * `FACTURA_REPETIDA` de `POST /gastos/egresos` (S4, D5). Avisa, no bloquea.
+ */
+export interface CoincidenciaDeFactura {
+  id: string
+  ocurridoEl: string
+  monto: string
+  /** El nombre de la cuenta, no su id. */
+  cuenta: string
+  tipoDeEgreso: TipoDeEgreso
+}
+
+/**
+ * Lo que devuelve `POST /gastos/traslados` y su anulación: el id y las dos
+ * patas. Las patas son las filas de la base, sin el nombre de la cuenta ni el
+ * `efecto` que sí trae el libro — por eso no son `MovimientoDeDinero`.
+ */
+export interface Traslado {
+  trasladoId: string
+  salida: { id: string; cuentaId: string; monto: string }
+  entrada: { id: string; cuentaId: string; monto: string }
+}
+
+/**
+ * Cómo quedó un arqueo — espejo de `estado` en la tabla `arqueos` (D4).
+ *
+ * `cuadrado` nace resuelto: lo contado es lo del libro y no hay nada que
+ * ajustar. Cualquier diferencia nace `pendiente` y solo el admin la pasa a
+ * `aprobado` (escribe el ajuste) o `rechazado` (el libro no cambia).
+ */
+export type EstadoDeArqueo = 'cuadrado' | 'pendiente' | 'aprobado' | 'rechazado'
+
+/**
+ * Un arqueo de caja — S3, D4. Lo que devuelven `GET /arqueos` y sus `POST`.
+ *
+ * `saldoDelLibro` es la FOTO del libro al momento de contar, no el saldo de
+ * hoy: el libro sigue moviéndose y la diferencia tiene que poder releerse.
+ */
+export interface Arqueo {
+  id: string
+  cuentaId: string
+  /** El nombre de la caja, ya resuelto por `api/`. */
+  cuenta: string
+  contado: string
+  saldoDelLibro: string
+  /** `contado − saldoDelLibro`, con signo: positivo sobra, negativo falta. */
+  diferencia: string
+  estado: EstadoDeArqueo
+  /** Obligatorio cuando la diferencia no es cero. */
+  motivo: string | null
+  contadoPor: string
+  contadoPorNombre: string | null
+  ocurridoEl: string
+  createdAt: string
+  resueltoPor: string | null
+  resueltoPorNombre: string | null
+  resueltoEl: string | null
+  notaDeResolucion: string | null
+  /** El ajuste que escribió la aprobación. `null` hasta aprobar. */
+  movimientoId: string | null
 }
 
 /** En qué se gastó la plata del período. */

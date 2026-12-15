@@ -166,17 +166,17 @@ export const ALL_MODULES: MenuModule[] = [
     roles: ['admin', 'contador'],
   },
   /*
-   * M17. Solo `admin`, y es la misma razón que en la matriz de `api/`: un
-   * movimiento de dinero no tiene contraparte física que lo delate. Un insumo
-   * mal cargado se ve en el conteo del estante; un gasto mal cargado solo se ve
-   * conciliando.
+   * M17. Tramo 2 abre el módulo a dos roles más, igual que la matriz de `api/`:
+   * el `pos` opera solo la caja menor (gastos chicos y su arqueo) y el
+   * `contador` mira todo sin registrar. Qué cuentas ve cada uno lo decide
+   * `api/`; acá solo se abre la puerta.
    */
   {
     id: 'gastos',
     label: 'Gastos',
     href: '/modulos/gastos',
     icono: Wallet,
-    roles: ['admin'],
+    roles: ['admin', 'pos', 'contador'],
   },
   { id: 'usuarios', label: 'Usuarios', href: '/modulos/usuarios', icono: Users, roles: ['admin'] },
   // Admin y contador ven la MISMA auditoría. Qué filas trae cada uno lo decide

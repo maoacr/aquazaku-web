@@ -194,8 +194,9 @@ describe('el formulario manda lo que se llenó', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Registrar el pago' }))
 
+    /* `findBy`: el estado nuevo llega en una transición, después del clic. */
+    expect(await screen.findByText('Caja menor no tiene tanto')).toBeInTheDocument()
     expect(screen.getByLabelText(/Qué se pagó/)).toBeInTheDocument()
-    expect(screen.getByText('Caja menor no tiene tanto')).toBeInTheDocument()
   })
 
   it('el proveedor y la factura viajan cuando se cargan', async () => {

@@ -19,7 +19,14 @@ import { aCentavos, aMonto, pesos } from '@/lib/plata'
  * discrepan sobre cuánta plata hay. Es el mismo criterio que `aCentavos` en los
  * dos repos.
  */
-export function Saldos({ cuentas }: { cuentas: CuentaConSaldo[] }) {
+export function Saldos({
+  cuentas,
+  puedeCargarSaldoInicial = true,
+}: {
+  cuentas: CuentaConSaldo[]
+  /** Sin `gastos:registrar` no hay saldo inicial que cargar abajo (D3). */
+  puedeCargarSaldoInicial?: boolean
+}) {
   const totalCentavos = cuentas.reduce((t, c) => t + aCentavos(c.saldo), 0)
   const activas = cuentas.filter((c) => c.activa)
 
@@ -43,7 +50,7 @@ export function Saldos({ cuentas }: { cuentas: CuentaConSaldo[] }) {
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {activas.map((cuenta) => (
           <li key={cuenta.id}>
-            <TarjetaDeCuenta cuenta={cuenta} />
+            <TarjetaDeCuenta cuenta={cuenta} puedeCargarSaldoInicial={puedeCargarSaldoInicial} />
           </li>
         ))}
       </ul>
@@ -57,7 +64,13 @@ const ICONO = {
   banco: Landmark,
 } as const
 
-function TarjetaDeCuenta({ cuenta }: { cuenta: CuentaConSaldo }) {
+function TarjetaDeCuenta({
+  cuenta,
+  puedeCargarSaldoInicial,
+}: {
+  cuenta: CuentaConSaldo
+  puedeCargarSaldoInicial: boolean
+}) {
   const Icono = ICONO[cuenta.tipo]
   const enCero = aCentavos(cuenta.saldo) === 0
 
@@ -88,7 +101,7 @@ function TarjetaDeCuenta({ cuenta }: { cuenta: CuentaConSaldo }) {
         El aviso vive EN la tarjeta de la cuenta, que es donde está el hueco. En
         una nota al pie de la pantalla pesaría lo mismo que un dato más.
       */}
-      {enCero ? (
+      {enCero && puedeCargarSaldoInicial ? (
         <p className="text-[13px] text-tenue">
           En cero. Si había plata acá, cárguele el saldo inicial abajo para poder
           registrar gastos.

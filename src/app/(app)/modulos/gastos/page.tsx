@@ -1,3 +1,6 @@
+import { redirect } from 'next/navigation'
+import { Arquear } from '@/components/gastos/arquear'
+import { Arqueos } from '@/components/gastos/arqueos'
 import { Libro } from '@/components/gastos/libro'
 import {
   CargarSaldoInicial,
@@ -8,9 +11,11 @@ import {
 import { PorTipo } from '@/components/gastos/por-tipo'
 import { RegistrarGasto } from '@/components/gastos/registrar-gasto'
 import { Saldos } from '@/components/gastos/saldos'
+import { Trasladar } from '@/components/gastos/trasladar'
 import { SelloDeHora } from '@/components/ui/sello-de-hora'
-import { apiServerFetch } from '@/lib/api-server'
+import { apiServerFetch, getServerUser } from '@/lib/api-server'
 import type {
+  Arqueo,
   CuentaConSaldo,
   GastoPorTipo,
   MovimientoDeDinero,
@@ -35,6 +40,26 @@ import { siPuedeVerlo } from '@/lib/permiso-opcional'
  * mueve el inventario en la misma transacción. Registrarlos también como gasto
  * contaría el mes dos veces, y por eso el tipo de gasto directamente no existe
  * en `api/` (RN-GAS-07).
+ *
+ * ── Qué ve cada rol (S5, D3) ───────────────────────────────────────────────────────
+ *
+ * Cada control se muestra por el PERMISO que exige su ruta en `api/`, tomado de
+ * `/auth/me` —no por el nombre del rol—: así la pantalla no copia la matriz y
+ * los roles se suman (RN-ACC-01). El `admin` lo ve todo; el `contador` solo
+ * tiene `ver`, así que no ve ni un botón; el `pos` tiene `gastos:crear` y
+ * registra pagos. Que el `pos` vea SOLO la caja menor no se decide acá: `api/`
+ * ya le devuelve las cuentas, el libro y el por-tipo recortados (D1). El
+ * `seller` no tiene nada de M17: `/cuentas` responde 403 y llega al error
+ * boundary, como en las demás pantallas sin acceso.
+ *
+ * Ocultar es cosmética (RN-ACC-02): la barrera es el 403 de cada endpoint.
+ *
+ * Los arqueos (S3, D4) siguen la misma regla: `arqueos:crear` muestra el botón
+ * de arquear (el `pos` solo recibe su caja menor), `arqueos:ver` la lista y
+ * `arqueos:aprobar` —solo admin— los botones de aprobar y rechazar.
+ *
+ * Los comprobantes (S4, D5): «Ver comprobante» para todo el que ve el libro;
+ * «Adjuntar comprobante» con `gastos:crear`, el mismo permiso del egreso.
  */
 export default async function GastosPage() {
   /*
@@ -47,7 +72,9 @@ export default async function GastosPage() {
    */
   const hoy = hoyEnLaPlanta()
 
-  const [cuentas, movimientos, porTipo, proveedores, saldosIniciales] = await Promise.all([
+  const [usuario, cuentas, movimientos, porTipo, proveedores, saldosIniciales, arqueos] =
+    await Promise.all([
+    getServerUser(),
     apiServerFetch<CuentaConSaldo[]>('/cuentas?incluirInactivas=si'),
     apiServerFetch<MovimientoDeDinero[]>('/gastos/movimientos?incluirAnulados=si'),
     apiServerFetch<GastoPorTipo[]>('/gastos/por-tipo'),
@@ -67,7 +94,19 @@ export default async function GastosPage() {
      * quedado en cero después de gastar todo.
      */
     apiServerFetch<MovimientoDeDinero[]>('/gastos/movimientos?tipo=saldo_inicial'),
+    /*
+     * Los arqueos, si el rol los puede ver. Igual que los proveedores: el 403
+     * de `api/` decide, no una copia de la matriz.
+     */
+    siPuedeVerlo(apiServerFetch<Arqueo[]>('/arqueos')),
   ])
+
+  if (!usuario) redirect('/login')
+
+  const puede = (permiso: string) => usuario.permisos.includes(permiso)
+  const puedePagar = puede('gastos:crear')
+  const puedeRegistrar = puede('gastos:registrar')
+  const puedeTrasladar = puede('gastos:trasladar')
 
   const conSaldoInicial = new Set(saldosIniciales.map((m) => m.cuentaId))
   const sinSaldoInicial = cuentas.filter((c) => !conSaldoInicial.has(c.id)).map((c) => c.id)
@@ -90,8 +129,17 @@ export default async function GastosPage() {
         tarjeta de por medio rompe ese gesto.
       */}
       <section className="grid gap-3">
-        <Saldos cuentas={cuentas} />
-        <RegistrarGasto cuentas={cuentas} proveedores={proveedores ?? []} hoy={hoy} />
+        <Saldos cuentas={cuentas} puedeCargarSaldoInicial={puedeRegistrar} />
+        {puedePagar ? (
+          <RegistrarGasto
+            cuentas={cuentas}
+            proveedores={proveedores ?? []}
+            hoy={hoy}
+            puedeCargarSaldoInicial={puedeRegistrar}
+          />
+        ) : null}
+        {puedeTrasladar ? <Trasladar cuentas={cuentas} hoy={hoy} /> : null}
+        {puede('arqueos:crear') ? <Arquear cuentas={cuentas} hoy={hoy} /> : null}
       </section>
 
       <section className="aq-tarjeta grid gap-3 p-5">
@@ -111,17 +159,44 @@ export default async function GastosPage() {
           {movimientos.length === 1 ? '1 movimiento' : `${movimientos.length} movimientos`}
         </h2>
 
-        <Libro movimientos={movimientos} />
+        <Libro
+          movimientos={movimientos}
+          cuentas={cuentas}
+          puedeAnular={puede('gastos:anular')}
+          puedeAnularTraslados={puedeTrasladar}
+          puedeAdjuntar={puedePagar}
+        />
         <SelloDeHora leidoEn={leidoEn} />
       </section>
 
-      <RegistrarIngreso cuentas={cuentas} hoy={hoy} />
+      {arqueos ? (
+        <section className="grid gap-3">
+          <div>
+            <h2 className="aq-titulo-tarjeta text-principal">Arqueos de caja</h2>
+            <p className="mt-1 text-[13px] text-tenue">
+              Lo que se contó en cada caja contra lo que decía el libro. Una diferencia no
+              ajusta el libro hasta que un administrador la aprueba.
+            </p>
+          </div>
 
-      <CargarSaldoInicial cuentas={cuentas} sinSaldoInicial={sinSaldoInicial} hoy={hoy} />
+          <Arqueos arqueos={arqueos} puedeAprobar={puede('arqueos:aprobar')} />
+        </section>
+      ) : null}
 
-      <CuentasBancarias cuentas={cuentas} />
+      {puedeRegistrar ? (
+        <>
+          <RegistrarIngreso cuentas={cuentas} hoy={hoy} />
+          <CargarSaldoInicial cuentas={cuentas} sinSaldoInicial={sinSaldoInicial} hoy={hoy} />
+        </>
+      ) : null}
 
-      <CrearCuentaBancaria />
+      {/*
+        La lista de bancarias existe para darlas de baja; los saldos ya se ven
+        arriba. Sin ese permiso sería la misma tarjeta dos veces.
+      */}
+      {puede('cuentas:desactivar') ? <CuentasBancarias cuentas={cuentas} /> : null}
+
+      {puede('cuentas:crear') ? <CrearCuentaBancaria /> : null}
     </div>
   )
 }

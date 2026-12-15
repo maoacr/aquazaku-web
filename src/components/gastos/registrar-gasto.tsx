@@ -1,19 +1,33 @@
 'use client'
 
 import { Plus } from 'lucide-react'
-import { useActionState, useEffect, useId, useRef, useState } from 'react'
 import {
-  type EstadoDeFormulario,
+  type FormEvent,
+  startTransition,
+  useActionState,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react'
+import {
+  type EstadoDeRegistroDeGasto,
   registrarGastoAction,
 } from '@/app/(app)/modulos/gastos/actions'
 import { FormError } from '@/components/auth/form-error'
 import { Modal } from '@/components/ui/modal'
-import type { CuentaConSaldo, Proveedor, TipoDeEgreso } from '@/lib/api-types'
+import type {
+  CoincidenciaDeFactura,
+  CuentaConSaldo,
+  Proveedor,
+  TipoDeEgreso,
+} from '@/lib/api-types'
 import { useAvisoDeExito, useSelectResistenteAlReset } from '@/lib/formulario-cliente'
 import { AYUDA_DE_EGRESO, ETIQUETA_DE_EGRESO, GRUPOS_DE_EGRESO } from '@/lib/gastos'
 import { aCentavos, pesos } from '@/lib/plata'
+import { CampoDeComprobante, datosDelFormulario, FormularioDeComprobante } from './comprobante'
 
-const INICIAL: EstadoDeFormulario = {}
+const INICIAL: EstadoDeRegistroDeGasto = {}
 
 /**
  * Registrar un pago — M17.
@@ -35,11 +49,14 @@ export function RegistrarGasto({
   cuentas,
   proveedores,
   hoy,
+  puedeCargarSaldoInicial = true,
 }: {
   cuentas: CuentaConSaldo[]
   proveedores: Proveedor[]
   /** La fecha de la PLANTA, calculada en el servidor. */
   hoy: string
+  /** Sin `gastos:registrar` el formulario del saldo inicial no está abajo (D3). */
+  puedeCargarSaldoInicial?: boolean
 }) {
   const [abierto, setAbierto] = useState(false)
   const conSaldo = cuentas.filter((c) => c.activa && aCentavos(c.saldo) > 0)
@@ -65,8 +82,9 @@ export function RegistrarGasto({
       */}
       {conSaldo.length === 0 ? (
         <p className="text-[13px] text-tenue">
-          Ninguna cuenta tiene saldo todavía, así que no hay de dónde salga la plata. Cargue el
-          saldo inicial de la caja —abajo, en «La plata que ya había»— y el botón se habilita.
+          {puedeCargarSaldoInicial
+            ? 'Ninguna cuenta tiene saldo todavía, así que no hay de dónde salga la plata. Cargue el saldo inicial de la caja —abajo, en «La plata que ya había»— y el botón se habilita.'
+            : 'La caja no tiene saldo, así que no hay de dónde salga la plata. Pídale a un administrador que le pase plata o cargue el saldo inicial.'}
         </p>
       ) : null}
 
@@ -95,6 +113,31 @@ function Formulario({
 }) {
   const [estado, accion, enviando] = useActionState(registrarGastoAction, INICIAL)
   const idError = useId()
+  const refFormulario = useRef<HTMLFormElement>(null)
+
+  /*
+   * ── `onSubmit` y no `<form action>` (S4, D5) ───────────────────────────
+   *
+   * `<form action>` hace `form.reset()` al terminar, también con error. Con
+   * la factura repetida eso es grave: «Registrar igual» tiene que reenviar
+   * EXACTAMENTE lo que se escribió —el archivo incluido—, y tras el reset el
+   * monto, el concepto y el comprobante ya estarían en blanco. Despachando la
+   * acción a mano los campos se quedan como estaban.
+   */
+  function enviar(confirmarFacturaRepetida: boolean) {
+    const formulario = refFormulario.current
+    if (!formulario) return
+
+    const datos = datosDelFormulario(formulario)
+    if (confirmarFacturaRepetida) datos.set('confirmarFacturaRepetida', 'si')
+
+    startTransition(() => accion(datos))
+  }
+
+  function alEnviar(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    enviar(false)
+  }
 
   /*
    * Los dos `<select>` son controlados y van por el hook: todo `<form action>`
@@ -102,6 +145,9 @@ function Formulario({
    * controlado React lo restaura; a un `<select>` lo deja en blanco. Sin esto,
    * quien corrige un monto rechazado reintenta con la cuenta vacía — y un pago
    * cargado en la caja equivocada solo se arregla anulando (RN-GAS-05).
+   *
+   * Este formulario ya no usa `<form action>` (ver `enviar`), así que el reset
+   * no llega; el hook se queda como red por si vuelve a usarlo.
    */
   const [cuentaId, setCuentaId] = useState(cuentas.length === 1 ? cuentas[0]!.id : '')
   const [tipoDeEgreso, setTipoDeEgreso] = useState<TipoDeEgreso | ''>('')
@@ -135,8 +181,17 @@ function Formulario({
 
   const cuenta = cuentas.find((c) => c.id === cuentaId)
 
+  /*
+   * El gasto YA está en el libro: el formulario no se vuelve a mostrar, porque
+   * enviarlo de nuevo serían dos gastos. Se ofrece adjuntar el archivo ahí
+   * mismo o después desde el libro.
+   */
+  if (estado.sinComprobante) {
+    return <SinComprobante {...estado.sinComprobante} cerrar={cerrar} />
+  }
+
   return (
-    <form action={accion} className="grid gap-4">
+    <form ref={refFormulario} onSubmit={alEnviar} className="grid gap-4">
       <p className="text-[13px] text-tenue">
         Lo que se paga y no es mercadería. Los insumos, botellones y bases van por Proveedores:
         esos mueven inventario.
@@ -280,6 +335,16 @@ function Formulario({
         </label>
       </div>
 
+      <CampoDeComprobante opcional />
+
+      {estado.facturaRepetida ? (
+        <FacturaRepetida
+          {...estado.facturaRepetida}
+          enviando={enviando}
+          registrarIgual={() => enviar(true)}
+        />
+      ) : null}
+
       <div className="flex flex-wrap gap-3">
         <button type="submit" disabled={enviando} className="aq-boton aq-boton-primario">
           {enviando ? 'Registrando…' : 'Registrar el pago'}
@@ -289,5 +354,83 @@ function Formulario({
         </button>
       </div>
     </form>
+  )
+}
+
+/**
+ * La factura ya está en otro gasto vigente — avisa, no bloquea (A3).
+ *
+ * Una factura repetida casi siempre es el mismo recibo cargado dos veces; pero
+ * dos facturas con el mismo número de proveedores distintos también existen.
+ * Por eso se muestran las coincidencias —cuándo, cuánto, de qué cuenta— y la
+ * persona decide. `api/` guarda en la auditoría que se confirmó.
+ */
+function FacturaRepetida({
+  mensaje,
+  coincidencias,
+  enviando,
+  registrarIgual,
+}: {
+  mensaje: string
+  coincidencias: CoincidenciaDeFactura[]
+  enviando: boolean
+  registrarIgual: () => void
+}) {
+  const idTitulo = useId()
+
+  return (
+    <section
+      aria-labelledby={idTitulo}
+      className="grid gap-2 rounded-lg border border-alerta-borde bg-alerta-fondo p-3 text-[14px] text-alerta-texto"
+    >
+      <h3 id={idTitulo} className="font-semibold">
+        Esta factura ya está registrada
+      </h3>
+      <p>{mensaje}</p>
+      <ul className="grid gap-1">
+        {coincidencias.map((c) => (
+          <li key={c.id} className="aq-cifra">
+            {c.ocurridoEl} · {ETIQUETA_DE_EGRESO[c.tipoDeEgreso] ?? c.tipoDeEgreso} · {c.cuenta}{' '}
+            · {pesos(c.monto)}
+          </li>
+        ))}
+      </ul>
+      <p>Si es otro pago con el mismo número, regístrelo igual. Si es el mismo, cancele.</p>
+      <button
+        type="button"
+        onClick={registrarIgual}
+        disabled={enviando}
+        className="aq-boton aq-boton-secundario justify-self-start"
+      >
+        {enviando ? 'Registrando…' : 'Registrar igual'}
+      </button>
+    </section>
+  )
+}
+
+/** El gasto quedó en el libro, el archivo no: se dice y se ofrece reintentarlo. */
+function SinComprobante({
+  movimientoId,
+  mensaje,
+  cerrar,
+}: {
+  movimientoId: string
+  mensaje: string
+  cerrar: () => void
+}) {
+  return (
+    <div className="grid gap-4">
+      <p role="status" className="text-[15px] text-alerta-texto">
+        {mensaje}
+      </p>
+      <p className="text-[13px] text-tenue">
+        Puede adjuntarlo ahora, o después desde el libro con «Adjuntar comprobante».
+      </p>
+      <FormularioDeComprobante movimientoId={movimientoId} alAdjuntar={cerrar}>
+        <button type="button" onClick={cerrar} className="aq-boton aq-boton-secundario">
+          Cerrar
+        </button>
+      </FormularioDeComprobante>
+    </div>
   )
 }

@@ -15,6 +15,7 @@ import { Trasladar } from '@/components/gastos/trasladar'
 import { SelloDeHora } from '@/components/ui/sello-de-hora'
 import { apiServerFetch, getServerUser } from '@/lib/api-server'
 import type {
+  CajaDelDia as DatosDeLaCaja,
   ConteoDeCaja,
   CuentaConSaldo,
   GastoPorTipo,
@@ -22,6 +23,7 @@ import type {
   Proveedor,
 } from '@/lib/api-types'
 import { hoyEnLaPlanta } from '@/lib/hora-de-la-planta'
+import { CajaDelDia } from '@/components/gastos/caja-del-dia'
 import { siPuedeVerlo } from '@/lib/permiso-opcional'
 
 /**
@@ -72,8 +74,16 @@ export default async function GastosPage() {
    */
   const hoy = hoyEnLaPlanta()
 
-  const [usuario, cuentas, movimientos, porTipo, proveedores, saldosIniciales, conteosDeCaja] =
-    await Promise.all([
+  const [
+    usuario,
+    cuentas,
+    movimientos,
+    porTipo,
+    proveedores,
+    saldosIniciales,
+    conteosDeCaja,
+    cajaDelDia,
+  ] = await Promise.all([
     getServerUser(),
     apiServerFetch<CuentaConSaldo[]>('/cuentas?incluirInactivas=si'),
     apiServerFetch<MovimientoDeDinero[]>('/gastos/movimientos?incluirAnulados=si'),
@@ -99,6 +109,12 @@ export default async function GastosPage() {
      * de `api/` decide, no una copia de la matriz.
      */
     siPuedeVerlo(apiServerFetch<ConteoDeCaja[]>('/conteos-de-caja')),
+    /*
+     * La caja del día — RN-GAS-21. Bajo `siPuedeVerlo` porque va con
+     * `reportes:financieros`, que el `pos` no tiene: muestra la plata del
+     * negocio entero y no solo su cajón. Sin permiso, la tarjeta no aparece.
+     */
+    siPuedeVerlo(apiServerFetch<DatosDeLaCaja>('/reportes/caja-del-dia')),
   ])
 
   if (!usuario) redirect('/login')
@@ -141,6 +157,14 @@ export default async function GastosPage() {
         {puedeTrasladar ? <Trasladar cuentas={cuentas} hoy={hoy} /> : null}
         {puede('conteos_de_caja:crear') ? <ContarLaCaja cuentas={cuentas} hoy={hoy} /> : null}
       </section>
+
+      {/*
+        Va DESPUÉS de los saldos y antes del libro: la secuencia del cierre es
+        mirar cuánto hay, ver cómo cerró el día, y recién entonces bajar al
+        detalle fila por fila. El libro contesta «qué pasó»; esto contesta «cómo
+        cerró», que es la pregunta de las seis de la tarde.
+      */}
+      {cajaDelDia ? <CajaDelDia caja={cajaDelDia} /> : null}
 
       <section className="aq-tarjeta grid gap-3 p-5">
         <div>

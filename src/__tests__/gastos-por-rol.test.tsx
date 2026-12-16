@@ -154,6 +154,28 @@ function comoRol(rol: keyof typeof PERMISOS, cuentas: CuentaConSaldo[]) {
     if (url === '/gastos/por-tipo') return [{ tipoDeEgreso: 'otro', total: '20000.00', cuantos: 1 }]
     if (url === '/proveedores') return []
     if (url === '/conteos-de-caja') return [PENDIENTE]
+    /*
+     * La caja del día — RN-GAS-21. Devuelve ceros: lo que estos tests miran es
+     * qué ve cada rol, no cuánto cerró. El cálculo vive en `api/`.
+     */
+    if (url === '/reportes/caja-del-dia') {
+      return {
+        dia: '2026-12-15',
+        vendido: {
+          total: '0.00',
+          enEfectivo: '0.00',
+          porTransferencia: '0.00',
+          aCredito: '0.00',
+        },
+        entro: {
+          total: '0.00',
+          deVentasDelDia: '0.00',
+          deAbonosDeCreditos: '0.00',
+          porCuenta: [],
+        },
+        cuadra: true,
+      }
+    }
     throw new Error(`ruta no mockeada: ${url}`)
   }) as never)
 }

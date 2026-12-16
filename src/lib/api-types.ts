@@ -1067,6 +1067,39 @@ export type TipoDeMovimientoDeDinero =
  * dato: dos llamadas dejarían la pantalla capaz de pintar un saldo de una carga
  * vieja al lado de una cuenta de la nueva.
  */
+/**
+ * La caja del día — RN-GAS-21. Espeja `GET /reportes/caja-del-dia`.
+ *
+ * Trae los dos lados del cierre a propósito: `vendido` cuenta documentos (base
+ * devengo) y `entro` cuenta plata (base caja). No son el mismo número — una
+ * venta a crédito suma al primero y no al segundo.
+ */
+export interface CajaDelDia {
+  /** `YYYY-MM-DD`, el día de la planta. */
+  dia: string
+  vendido: {
+    total: string
+    enEfectivo: string
+    porTransferencia: string
+    aCredito: string
+  }
+  entro: {
+    total: string
+    /** Lo que entró por ventas cobradas en el acto ese día. */
+    deVentasDelDia: string
+    /** Lo que entró por abonos de créditos anteriores. */
+    deAbonosDeCreditos: string
+    /** Solo las cuentas que recibieron algo, de mayor a menor. */
+    porCuenta: { cuentaId: string; nombre: string; tipo: TipoDeCuentaDeDinero; monto: string }[]
+  }
+  /**
+   * Si lo vendido en efectivo y por transferencia es exactamente lo que entró
+   * por ventas del día. `false` delata una venta cobrada sin su movimiento — y
+   * es lo esperado en días anteriores al 15-dic-2026, que no tienen recaudo.
+   */
+  cuadra: boolean
+}
+
 export interface CuentaConSaldo {
   id: string
   nombre: string

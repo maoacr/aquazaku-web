@@ -2,6 +2,7 @@ import { MessageCircle, PhoneOff } from 'lucide-react'
 import Link from 'next/link'
 import { Encabezados, SinResultados, Tabla, Td, Th } from '@/components/ui/tabla'
 import type {
+  CuentaConSaldo,
   DireccionALlamar,
   Producto,
   ResumenDeStock,
@@ -63,6 +64,7 @@ export function ClientesParaLlamar({
   canal,
   productos,
   stock,
+  cuentas = [],
   hayFiltro = false,
 }: {
   filas: DireccionALlamar[]
@@ -78,6 +80,11 @@ export function ClientesParaLlamar({
    * lee como que se perdieron los datos. Es el mismo parámetro, por la misma
    * razón, que `TarjetasDeClientes` — R50.
    */
+  /**
+   * A qué cuenta puede entrar la plata — RN-GAS-10. Solo la usa la corrección,
+   * y solo con transferencia; vacía cuando el rol no ve las cuentas.
+   */
+  cuentas?: CuentaConSaldo[]
   hayFiltro?: boolean
 }) {
   /*
@@ -204,6 +211,7 @@ export function ClientesParaLlamar({
                 canal={canal}
                 productos={productos}
                 stock={stock}
+                cuentas={cuentas}
               />
             ))
           )}
@@ -271,12 +279,14 @@ function Fila({
   canal,
   productos,
   stock,
+  cuentas,
 }: {
   fila: DireccionALlamar
   /* La X necesita el canal: la fila que saca es «esta dirección en ESTA lista». */
   canal: 'botellones' | 'otros'
   productos: Producto[]
   stock: ResumenDeStock[]
+  cuentas: CuentaConSaldo[]
 }) {
   /*
    * `padding` y no `className`: el default de `Td` es `py-2.5` y sumarle
@@ -511,6 +521,7 @@ function Fila({
         <span className="inline-flex items-center gap-0.5">
           <BotonDeWhatsapp telefonos={fila.telefonos} nombre={fila.nombre} />
           <CorregirLaVenta
+            cuentas={cuentas}
             ventaId={fila.ventaId}
             nombre={fila.nombre}
             sinDireccion={fila.ventaSinDireccion}

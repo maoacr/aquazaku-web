@@ -4,6 +4,7 @@ import { Estado } from '@/components/ui/estado'
 import { Vacio } from '@/components/ui/vacio'
 import type {
   CanalDeVenta,
+  CuentaConSaldo,
   MedioDePago,
   Producto,
   ResumenDeStock,
@@ -41,6 +42,11 @@ interface PropsDeUltimasVentas {
    */
   productos?: Producto[]
   stock?: ResumenDeStock[]
+  /**
+   * A qué cuenta puede entrar la plata — RN-GAS-10. Solo la usa la corrección,
+   * y solo con transferencia; vacía cuando el rol no ve las cuentas.
+   */
+  cuentas?: CuentaConSaldo[]
 }
 
 const VACIO: Record<Desde, { titulo: string; explicacion: string }> = {
@@ -80,6 +86,7 @@ export function UltimasVentas({
   desde = 'la-pantalla-de-ventas',
   productos,
   stock,
+  cuentas = [],
 }: PropsDeUltimasVentas) {
   if (ventas.length === 0) {
     const vacio = VACIO[desde]
@@ -95,7 +102,13 @@ export function UltimasVentas({
     <ul className="grid gap-3">
       {ventas.map((venta) => (
         <li key={venta.id}>
-          <TarjetaDeVenta venta={venta} desde={desde} productos={productos} stock={stock} />
+          <TarjetaDeVenta
+            venta={venta}
+            desde={desde}
+            productos={productos}
+            stock={stock}
+            cuentas={cuentas}
+          />
         </li>
       ))}
     </ul>
@@ -107,11 +120,13 @@ function TarjetaDeVenta({
   desde,
   productos,
   stock,
+  cuentas,
 }: {
   venta: VentaDelListado
   desde: Desde
   productos?: Producto[]
   stock?: ResumenDeStock[]
+  cuentas?: CuentaConSaldo[]
 }) {
   /*
    * ── Anulada se dibuja apagada; Modificada, igual que una confirmada ────────
@@ -210,7 +225,12 @@ function TarjetaDeVenta({
           fila de la otra.
         */}
         {productos && stock ? (
-          <AccionesDeVenta venta={venta} productos={productos} stock={stock} />
+          <AccionesDeVenta
+            venta={venta}
+            productos={productos}
+            stock={stock}
+            cuentas={cuentas}
+          />
         ) : null}
       </div>
     </article>

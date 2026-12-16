@@ -3,7 +3,8 @@ import { PestanasDeVentas, pestanaDesde } from '@/components/ventas/pestanas-de-
 import { UltimasVentas } from '@/components/ventas/ultimas-ventas'
 import { SelloDeHora } from '@/components/ui/sello-de-hora'
 import { apiServerFetch } from '@/lib/api-server'
-import type { Producto, ResumenDeStock, VentaDelListado } from '@/lib/api-types'
+import type { CuentaConSaldo, Producto, ResumenDeStock, VentaDelListado } from '@/lib/api-types'
+import { siPuedeVerlo } from '@/lib/permiso-opcional'
 
 /**
  * Ventas — M6.
@@ -29,9 +30,16 @@ export default async function VentasPage({
   const sp = searchParams ? await searchParams : undefined
   const tab = pestanaDesde(sp?.tab)
 
-  const [productos, stock, ventas] = await Promise.all([
+  const [productos, stock, cuentas, ventas] = await Promise.all([
     apiServerFetch<Producto[]>('/productos'),
     apiServerFetch<ResumenDeStock[]>('/stock'),
+    /*
+     * A qué cuenta entró la plata — RN-GAS-10. Opcional porque no todos los
+     * roles ven las cuentas: quien no las vea no puede cobrar por
+     * transferencia, y el mostrador lo dice en vez de dejarlo rebotar en `api/`
+     * con un 422 que quien atiende no puede explicar.
+     */
+    siPuedeVerlo(apiServerFetch<CuentaConSaldo[]>('/cuentas')),
     /*
      * El endpoint ya filtra las `estado='corregida'` — la vieja corregida
      * no aparece, la nueva hereda el `createdAt` y queda en su lugar. Lo
@@ -62,7 +70,11 @@ export default async function VentasPage({
         (productos, stock, cliente, base, botellones, código, factura) es
         exactamente el mismo `<Mostrador>` de siempre, sin cambios.
       */}
-      <BotonDeNuevaVenta productos={productos.filter((p) => p.activo)} stock={stock} />
+      <BotonDeNuevaVenta
+        productos={productos.filter((p) => p.activo)}
+        stock={stock}
+        cuentas={cuentas ?? []}
+      />
 
       <section className="grid gap-3">
         <h2 className="aq-micro text-tenue">Últimas ventas</h2>
@@ -78,6 +90,7 @@ export default async function VentasPage({
           desde="la-pantalla-de-ventas"
           productos={productos.filter((p) => p.activo)}
           stock={stock}
+          cuentas={cuentas ?? []}
         />
         <SelloDeHora leidoEn={leidoEn} />
       </section>

@@ -17,6 +17,7 @@ import { UltimasVentas } from '@/components/ventas/ultimas-ventas'
 import { Estado } from '@/components/ui/estado'
 import { apiServerFetch, getServerUser } from '@/lib/api-server'
 import type {
+  CuentaConSaldo,
   Departamento,
   Municipio,
   Base,
@@ -84,6 +85,7 @@ export default async function FichaDeClientePage({
     ventas,
     productos,
     stock,
+    cuentas,
     departamentos,
     municipios,
     usuario,
@@ -122,6 +124,13 @@ export default async function FichaDeClientePage({
      */
     siPuedeVerlo(apiServerFetch<Producto[]>('/productos')),
     siPuedeVerlo(apiServerFetch<ResumenDeStock[]>('/stock')),
+    /*
+     * A qué cuenta entró la plata — RN-GAS-10. La usan el abono por
+     * transferencia y la corrección de una venta. Bajo `siPuedeVerlo` porque no
+     * todos los roles ven las cuentas, y en ese caso las dos pantallas lo dicen
+     * en vez de dejar rebotar un 422 en `api/`.
+     */
+    siPuedeVerlo(apiServerFetch<CuentaConSaldo[]>('/cuentas')),
     apiServerFetch<Departamento[]>('/geografia/departamentos'),
     apiServerFetch<Municipio[]>('/geografia/municipios'),
     getServerUser(),
@@ -336,6 +345,7 @@ export default async function FichaDeClientePage({
             <RegistrarAbono
               cliente={{ id: cliente.id, nombre: cliente.nombre }}
               deuda={cartera.deuda}
+              cuentas={cuentas ?? []}
             />
           ) : (
             <p className="text-[14px] text-secundario">
@@ -479,6 +489,7 @@ export default async function FichaDeClientePage({
                   {...(productos && stock && {
                     productos: productos.filter((p) => p.activo),
                     stock,
+                    cuentas: cuentas ?? [],
                   })}
                 />
               </>

@@ -5,7 +5,7 @@ import { useState, useTransition } from 'react'
 import { ventaParaCorregirAction } from '@/app/(app)/modulos/seguimientos/actions'
 import { Modal } from '@/components/ui/modal'
 import { Mostrador, correccionDesde } from '@/components/ventas/mostrador'
-import type { Producto, ResumenDeStock, VentaDelListado } from '@/lib/api-types'
+import type { CuentaConSaldo, Producto, ResumenDeStock, VentaDelListado } from '@/lib/api-types'
 
 /**
  * Corregir desde Seguimientos la venta que fijó el reloj de una fila — M15.
@@ -50,6 +50,7 @@ export function CorregirLaVenta({
   sinDireccion,
   productos,
   stock,
+  cuentas = [],
 }: {
   ventaId: string
   nombre: string
@@ -57,6 +58,11 @@ export function CorregirLaVenta({
   sinDireccion: boolean
   productos: Producto[]
   stock: ResumenDeStock[]
+  /**
+   * A qué cuenta puede entrar la plata — RN-GAS-10. Solo se usa con
+   * transferencia; llega vacía cuando el rol no ve las cuentas.
+   */
+  cuentas?: CuentaConSaldo[]
 }) {
   const [venta, setVenta] = useState<VentaDelListado | null>(null)
   const [abierto, setAbierto] = useState(false)
@@ -153,6 +159,7 @@ export function CorregirLaVenta({
               STOCK_INSUFICIENTE: su lote ya venció.
             */}
             <Mostrador
+          cuentas={cuentas}
               productos={productos}
               stock={stock}
               correccion={correccionDesde(venta)}

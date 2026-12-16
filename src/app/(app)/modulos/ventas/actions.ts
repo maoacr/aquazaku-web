@@ -30,6 +30,30 @@ async function mensajeDeError(res: Response, generico: string): Promise<string> 
   return generico
 }
 
+/**
+ * A qué cuenta entró la plata — RN-GAS-10.
+ *
+ * Desde la migración 0036 una venta o un cobro cobrados en el acto escriben un
+ * ingreso en el libro de dinero, y la cuenta hace falta solo con transferencia:
+ * con efectivo la decide `api/` —entra a la caja menor activa y no se
+ * pregunta— y con crédito no se escribe nada, porque la plata todavía no llegó.
+ *
+ * Por eso el campo no puede viajar «por las dudas»: una cuenta con medio de
+ * pago efectivo da 422 `CUENTA_SIN_PAGO`, y su ausencia con transferencia da
+ * 422 `CUENTA_REQUERIDA`. Las dos puntas son rechazos que quien atiende no
+ * puede explicar, así que la condición vive acá, en el único lugar donde el
+ * `FormData` se vuelve JSON, y no repetida en los tres cuerpos.
+ *
+ * Vacío con transferencia tampoco viaja: la pantalla ya apaga el botón y dice
+ * qué falta, y mandar `cuentaId: ''` cambiaría ese aviso por un 400 de forma.
+ */
+function cuentaDelCobro(formData: FormData): { cuentaId?: string } {
+  if (String(formData.get('medioDePago') ?? 'efectivo') !== 'transferencia') return {}
+
+  const cuentaId = String(formData.get('cuentaId') ?? '').trim()
+  return cuentaId ? { cuentaId } : {}
+}
+
 export interface EstadoDeVenta extends EstadoDeFormulario {
   /** El descuento se recortó contra el piso. No es un error. */
   avisoDePiso?: string
@@ -102,6 +126,7 @@ export async function registrarVentaAction(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       medioDePago: String(formData.get('medioDePago') ?? 'efectivo'),
+      ...cuentaDelCobro(formData),
       ...(clienteId && { clienteId, ...(direccionId && { direccionId }) }),
       items,
       ...(codigo && { codigoDescuento: codigo }),
@@ -245,6 +270,7 @@ export async function corregirVentaAction(
     body: JSON.stringify({
       motivo,
       medioDePago: String(formData.get('medioDePago') ?? 'efectivo'),
+      ...cuentaDelCobro(formData),
       ...(clienteId && { clienteId, ...(direccionId && { direccionId }) }),
       items: items.items,
       ...(codigo && { codigoDescuento: codigo }),
@@ -363,6 +389,7 @@ export async function registrarCobroAction(
       clienteId,
       monto: String(formData.get('monto') ?? '').trim(),
       medioDePago: String(formData.get('medioDePago') ?? 'efectivo'),
+      ...cuentaDelCobro(formData),
       observaciones: String(formData.get('observaciones') ?? '').trim() || undefined,
     }),
   })

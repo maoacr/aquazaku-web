@@ -10,7 +10,7 @@ import {
   rutaDeCanal,
   type CanalDeSeguimiento,
 } from '@/components/clientes/pestanas-de-seguimientos'
-import type { DireccionALlamar, Producto, ResumenDeStock } from '@/lib/api-types'
+import type { CuentaConSaldo, DireccionALlamar, Producto, ResumenDeStock } from '@/lib/api-types'
 import { filtrarSeguimientos } from '@/lib/buscar-seguimientos'
 
 /**
@@ -54,6 +54,7 @@ export function BuscadorDeSeguimientos({
   basePath,
   productos,
   stock,
+  cuentas = [],
   consultaInicial,
 }: {
   filas: DireccionALlamar[]
@@ -69,6 +70,11 @@ export function BuscadorDeSeguimientos({
   productos: Producto[]
   stock: ResumenDeStock[]
   /** El `?q=` con el que se llegó, cuando se llegó siguiendo un aviso. */
+  /**
+   * A qué cuenta puede entrar la plata — RN-GAS-10. Solo la usa la corrección,
+   * y solo con transferencia; vacía cuando el rol no ve las cuentas.
+   */
+  cuentas?: CuentaConSaldo[]
   consultaInicial?: string
 }) {
   const idCampo = useId()
@@ -119,7 +125,15 @@ export function BuscadorDeSeguimientos({
    * explica por qué no hay nada.
    */
   if (filas.length === 0) {
-    return <ClientesParaLlamar filas={filas} canal={canal} productos={productos} stock={stock} />
+    return (
+      <ClientesParaLlamar
+        filas={filas}
+        canal={canal}
+        productos={productos}
+        stock={stock}
+        cuentas={cuentas}
+      />
+    )
   }
 
   return (
@@ -231,6 +245,7 @@ export function BuscadorDeSeguimientos({
         </Vacio>
       ) : (
         <ClientesParaLlamar
+          cuentas={cuentas}
           filas={visibles}
           canal={canal}
           productos={productos}

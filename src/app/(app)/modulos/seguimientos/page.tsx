@@ -7,7 +7,8 @@ import {
 } from '@/components/clientes/pestanas-de-seguimientos'
 import { SelloDeHora } from '@/components/ui/sello-de-hora'
 import { apiServerFetch } from '@/lib/api-server'
-import type { Producto, ResumenDeStock, SeguimientosALlamar } from '@/lib/api-types'
+import { siPuedeVerlo } from '@/lib/permiso-opcional'
+import type { CuentaConSaldo, Producto, ResumenDeStock, SeguimientosALlamar } from '@/lib/api-types'
 
 /**
  * Seguimientos — M15.
@@ -85,12 +86,18 @@ export default async function SeguimientosPage({
    * stock. Pedirlos al abrir el modal metería una espera en el momento en que
    * alguien ya decidió actuar.
    */
-  const [seguimientos, productos, stock] = await Promise.all([
+  const [seguimientos, productos, stock, cuentas] = await Promise.all([
     apiServerFetch<SeguimientosALlamar>(
       `/clientes/a-llamar${modoOcultas ? '?ocultas=1' : ''}`,
     ),
     apiServerFetch<Producto[]>('/productos'),
     apiServerFetch<ResumenDeStock[]>('/stock'),
+    /*
+     * A qué cuenta entró la plata — RN-GAS-10. Desde acá se corrige una venta
+     * (RN-VEN-16), y si esa venta se cobró por transferencia hace falta la
+     * cuenta. Bajo `siPuedeVerlo` porque no todos los roles las ven.
+     */
+    siPuedeVerlo(apiServerFetch<CuentaConSaldo[]>('/cuentas')),
   ])
   const leidoEn = new Date()
 
@@ -134,6 +141,7 @@ export default async function SeguimientosPage({
         `buscar-seguimientos.ts`.
       */}
       <BuscadorDeSeguimientos
+        cuentas={cuentas ?? []}
         /*
          * El `key` fuerza el remontaje al cambiar de canal o de término.
          *

@@ -8,7 +8,7 @@ import {
 import { FormError } from '@/components/auth/form-error'
 import { Cifra } from '@/components/stock/cifra'
 import { Modal } from '@/components/ui/modal'
-import type { Cobro } from '@/lib/api-types'
+import type { Cobro, CuentaConSaldo } from '@/lib/api-types'
 import {
   useAvisoDeExito,
   useLimpiezaAlRegistrar,
@@ -68,10 +68,16 @@ const centavos = (monto: string) => Math.round(Number(monto || 0) * 100)
 export function RegistrarAbono({
   cliente,
   deuda,
+  cuentas = [],
 }: {
   cliente: { id: string; nombre: string }
   /** Como `'80000.00'`. Sale de `GET /clientes/:id/deuda`, no de esta pantalla. */
   deuda: string
+  /**
+   * A qué cuenta puede entrar la plata — RN-GAS-10. Solo se usa con
+   * transferencia; llega vacía cuando el rol no ve las cuentas.
+   */
+  cuentas?: CuentaConSaldo[]
 }) {
   const [abriendo, setAbriendo] = useState(false)
 
@@ -118,6 +124,7 @@ export function RegistrarAbono({
         titulo={`Abono de ${cliente.nombre}`}
       >
         <FormularioDeAbono
+          cuentas={cuentas}
           cliente={cliente}
           deuda={deuda}
           alTerminar={() => setAbriendo(false)}
@@ -146,10 +153,12 @@ export function RegistrarAbono({
 function FormularioDeAbono({
   cliente,
   deuda,
+  cuentas,
   alTerminar,
 }: {
   cliente: { id: string; nombre: string }
   deuda: string
+  cuentas: CuentaConSaldo[]
   /** Cierra el modal cuando el abono quedó registrado. */
   alTerminar: () => void
 }) {
@@ -164,6 +173,8 @@ function FormularioDeAbono({
    */
   const [medioDePago, setMedioDePago] = useState('efectivo')
   const refMedio = useSelectResistenteAlReset(medioDePago)
+  const [cuentaId, setCuentaId] = useState('')
+  const refCuenta = useSelectResistenteAlReset(cuentaId)
   const idError = useId()
 
   useAvisoDeExito(estado)
@@ -171,6 +182,16 @@ function FormularioDeAbono({
 
   const deudaEnCentavos = centavos(deuda)
   const montoEnCentavos = centavos(monto)
+
+  /*
+   * Acá la plata ENTRA, así que las cuentas no se filtran por saldo — a
+   * diferencia de la compra a proveedor, donde sale. Ver el mismo comentario en
+   * `mostrador.tsx`.
+   */
+  const porTransferencia = medioDePago === 'transferencia'
+  const cuentasActivas = cuentas.filter((cuenta) => cuenta.activa)
+  const sinCuentasALaVista = porTransferencia && cuentasActivas.length === 0
+  const transferenciaSinCuenta = porTransferencia && cuentaId === ''
 
   const sePasa = montoEnCentavos > deudaEnCentavos
   const vacio = montoEnCentavos <= 0
@@ -267,6 +288,36 @@ function FormularioDeAbono({
         </select>
       </label>
 
+      {sinCuentasALaVista ? (
+        <p className="text-[13px] text-alerta-texto">
+          Usted no ve ninguna cuenta activa, así que no puede registrar una transferencia.
+          Regístrelo en efectivo o pídale a un administrador que habilite la cuenta donde
+          entró la plata.
+        </p>
+      ) : porTransferencia ? (
+        <label className="aq-etiqueta-campo max-w-xs">
+          <span>A qué cuenta entró</span>
+          <select
+            ref={refCuenta}
+            name="cuentaId"
+            value={cuentaId}
+            onChange={(e) => setCuentaId(e.target.value)}
+            className="aq-campo"
+          >
+            <option value="">Elija una cuenta…</option>
+            {cuentasActivas.map((cuenta) => (
+              <option key={cuenta.id} value={cuenta.id}>
+                {cuenta.nombre}
+              </option>
+            ))}
+          </select>
+          <span className="mt-1 text-[13px] font-normal normal-case text-tenue">
+            Con efectivo entra a la caja menor y no se pregunta. Una transferencia llega a
+            una cuenta concreta, y el libro necesita cuál.
+          </span>
+        </label>
+      ) : null}
+
       <label className="aq-etiqueta-campo">
         <span>
           Observaciones <span className="font-normal normal-case text-tenue">(opcional)</span>
@@ -285,7 +336,7 @@ function FormularioDeAbono({
 
       <button
         type="submit"
-        disabled={enviando || vacio || sePasa}
+        disabled={enviando || vacio || sePasa || transferenciaSinCuenta}
         className="aq-boton aq-boton-primario justify-self-start"
       >
         {enviando ? 'Registrando…' : 'Registrar el abono'}

@@ -119,6 +119,16 @@ function responde({ ventas = [] as VentaDelListado[] | null } = {}) {
       return []
     }
 
+    /*
+     * Las cuentas bajan para el abono por transferencia y para corregir una
+     * venta cobrada así — RN-GAS-10. Van con el mismo 403 que las ventas por la
+     * misma razón: quien no ve ventas no dibuja acciones sobre ellas.
+     */
+    if (ruta === '/cuentas') {
+      if (ventas === null) throw new ApiError(403, 'sin permiso')
+      return []
+    }
+
     throw new Error(`ruta sin mockear: ${ruta}`)
   }) as never)
 }

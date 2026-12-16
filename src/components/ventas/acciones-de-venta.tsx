@@ -5,7 +5,7 @@ import { useActionState, useId, useState } from 'react'
 import { anularVentaAction } from '@/app/(app)/modulos/ventas/actions'
 import { FormError } from '@/components/auth/form-error'
 import { Modal } from '@/components/ui/modal'
-import type { Producto, ResumenDeStock, VentaDelListado } from '@/lib/api-types'
+import type { CuentaConSaldo, Producto, ResumenDeStock, VentaDelListado } from '@/lib/api-types'
 import type { EstadoDeFormulario } from '@/lib/formulario'
 import { useAvisoDeExito, useLimpiezaAlRegistrar } from '@/lib/formulario-cliente'
 import { Mostrador, correccionDesde } from './mostrador'
@@ -34,10 +34,16 @@ export function AccionesDeVenta({
   venta,
   productos,
   stock,
+  cuentas = [],
 }: {
   venta: VentaDelListado
   productos: Producto[]
   stock: ResumenDeStock[]
+  /**
+   * A qué cuenta puede entrar la plata — RN-GAS-10. Solo se usa con
+   * transferencia; llega vacía cuando el rol no ve las cuentas.
+   */
+  cuentas?: CuentaConSaldo[]
 }) {
   const [corrigiendo, setCorrigiendo] = useState(false)
   const [anulando, setAnulando] = useState(false)
@@ -85,6 +91,7 @@ export function AccionesDeVenta({
           separaría del real en el primer cambio.
         */}
         <Mostrador
+          cuentas={cuentas}
           productos={productos}
           stock={stock}
           correccion={correccionDesde(venta)}

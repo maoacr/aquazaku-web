@@ -11,8 +11,18 @@ import { FormError } from '@/components/auth/form-error'
 import { BuscadorDeCliente } from '@/components/clientes/buscador-de-cliente'
 import { EntregaDeBase, SelectorDeDireccion } from '@/components/retornables/entrega-de-base'
 import { Cifra } from '@/components/stock/cifra'
-import type { ClienteElegido, Producto, ResumenDeStock, VentaDelListado } from '@/lib/api-types'
-import { useAvisoDeExito, useLimpiezaAlRegistrar } from '@/lib/formulario-cliente'
+import type {
+  ClienteElegido,
+  CuentaConSaldo,
+  Producto,
+  ResumenDeStock,
+  VentaDelListado,
+} from '@/lib/api-types'
+import {
+  useAvisoDeExito,
+  useLimpiezaAlRegistrar,
+  useSelectResistenteAlReset,
+} from '@/lib/formulario-cliente'
 import { aaaaMmDdEnLaPlanta, hoyEnLaPlanta } from '@/lib/hora-de-la-planta'
 import { LARGO_MINIMO_MOTIVO } from '@/lib/motivos'
 
@@ -153,6 +163,7 @@ export function correccionDesde(venta: VentaDelListado): Correccion {
 export function Mostrador({
   productos,
   stock,
+  cuentas = [],
   correccion,
   alCorregir,
   enModal = false,
@@ -160,6 +171,14 @@ export function Mostrador({
 }: {
   productos: Producto[]
   stock: ResumenDeStock[]
+  /**
+   * A qué cuenta puede entrar la plata — RN-GAS-10.
+   *
+   * Solo se usa con transferencia. Llega vacía cuando el rol no ve las cuentas
+   * (`siPuedeVerlo` se traga el 403), y entonces la pantalla lo dice en vez de
+   * ofrecer un desplegable sin opciones.
+   */
+  cuentas?: CuentaConSaldo[]
   /**
    * Corregir una venta ya registrada — RN-VEN-16.
    *
@@ -208,6 +227,15 @@ export function Mostrador({
   const [carrito, setCarrito] = useState<Record<string, number>>(correccion?.carrito ?? {})
   const [cliente, setCliente] = useState<ClienteElegido | null>(correccion?.cliente ?? null)
   const [medioDePago, setMedioDePago] = useState(correccion?.medioDePago ?? 'efectivo')
+  /*
+   * La cuenta NO se precarga al corregir, y no es un olvido: la venta no guarda
+   * `cuenta_id` —la cuenta vive en el movimiento del libro, y duplicarla era
+   * invitar a que divergieran—, así que esta pantalla no tiene de dónde
+   * sacarla. Corregir una venta por transferencia obliga a volver a elegirla,
+   * que es el precio de no tener el dato copiado en dos lados.
+   */
+  const [cuentaId, setCuentaId] = useState('')
+  const refCuenta = useSelectResistenteAlReset(cuentaId)
   const [codigo, setCodigo] = useState('')
   const [requiereFactura, setRequiereFactura] = useState(correccion?.requiereFactura ?? false)
   /*
@@ -429,6 +457,20 @@ export function Mostrador({
   const excedidos = items.filter((i) => i.cantidad > vendibleDe(i.productoId))
   const creditoSinCliente = medioDePago === 'credito' && !cliente
 
+  /*
+   * ── Las cuentas no se filtran por saldo, a diferencia de la compra ────────
+   *
+   * La compra a proveedor (RN-GAS-11) solo ofrece cuentas con saldo positivo,
+   * porque de ahí SALE la plata y `api/` no deja una cuenta en negativo. Acá la
+   * plata ENTRA —`registrarRecaudo` no chequea saldo justamente por eso—, así
+   * que filtrar escondería la cuenta recién abierta, que es a la que más
+   * transferencias llegan.
+   */
+  const porTransferencia = medioDePago === 'transferencia'
+  const cuentasActivas = cuentas.filter((cuenta) => cuenta.activa)
+  const sinCuentasALaVista = porTransferencia && cuentasActivas.length === 0
+  const transferenciaSinCuenta = porTransferencia && cuentaId === ''
+
   return (
     <form
       action={accion}
@@ -614,6 +656,54 @@ export function Mostrador({
             <option value="credito">Crédito</option>
           </select>
         </label>
+
+        {/*
+          ── El campo aparece solo con transferencia ────────────────────────
+
+          Con efectivo la cuenta la decide `api/` —entra a la caja menor activa
+          y no se pregunta— y con crédito no se escribe nada en el libro, porque
+          la plata todavía no llegó. Dejarlo siempre a la vista obligaría a
+          leer y descartar una pregunta que no aplica en los dos casos más
+          frecuentes del mostrador.
+
+          El `name` viaja solo cuando el campo está montado, así que al pasar a
+          efectivo el valor viejo no llega al servidor. El action igual lo
+          descarta por medio de pago: la regla vive en un solo lugar, pero no
+          depende de que el DOM colabore.
+        */}
+        {sinCuentasALaVista ? (
+          /*
+           * Va ACÁ y no abajo con los otros avisos: los de abajo viven en una
+           * sección que solo existe con el carrito cargado, y «no puede cobrar
+           * por transferencia» es algo que hay que saber ANTES de armar el
+           * pedido, no después.
+           */
+          <p className="self-end text-[13px] text-alerta-texto">
+            Usted no ve ninguna cuenta activa, así que no puede registrar una
+            transferencia. Cóbrelo en efectivo o pídale a un administrador que habilite la
+            cuenta donde entró la plata.
+          </p>
+        ) : null}
+
+        {porTransferencia && cuentasActivas.length > 0 ? (
+          <label className="aq-etiqueta-campo">
+            <span>A qué cuenta entró</span>
+            <select
+              ref={refCuenta}
+              name="cuentaId"
+              value={cuentaId}
+              onChange={(e) => setCuentaId(e.target.value)}
+              className="aq-campo"
+            >
+              <option value="">Elija una cuenta…</option>
+              {cuentasActivas.map((cuenta) => (
+                <option key={cuenta.id} value={cuenta.id}>
+                  {cuenta.nombre}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
 
         <label className="aq-etiqueta-campo">
           <span>
@@ -873,6 +963,14 @@ export function Mostrador({
             </p>
           ) : null}
 
+          {transferenciaSinCuenta && !sinCuentasALaVista ? (
+            <p className="text-[13px] text-alerta-texto">
+              Falta decir a qué cuenta entró la plata, arriba. Con transferencia el sistema
+              no puede adivinarla: con efectivo entra a la caja menor, pero una
+              transferencia llega a una cuenta concreta.
+            </p>
+          ) : null}
+
           {/*
             ── Un botón apagado tiene que decir qué lo apaga ──────────────────
 
@@ -921,6 +1019,12 @@ export function Mostrador({
           enviando ||
           items.length === 0 ||
           botellonSinCliente ||
+          /*
+           * Sin cuenta, `api/` rechaza la venta entera con 422
+           * `CUENTA_REQUERIDA`. El botón se apaga y la línea de arriba dice qué
+           * falta, en vez de dejar cargar todo el carrito y rebotar al final.
+           */
+          transferenciaSinCuenta ||
           /*
            * El motivo se exige acá y en `api/`. Acá para que el botón diga qué
            * falta antes del viaje; allá porque es donde vive la regla y esta

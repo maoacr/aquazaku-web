@@ -16,6 +16,10 @@ import type { Extracto } from '@/lib/api-types'
  *
  * Los nueve montos del fixture son distintos entre sí a propósito: con dos
  * iguales, una aserción por texto no puede decir cuál de los dos encontró.
+ *
+ * Las aserciones miran el número con su separador de miles y no la cadena
+ * completa: el `$` de `Intl` viene seguido de un NBSP, y `toHaveTextContent`
+ * normaliza el texto de una forma y `getByText` de otra.
  */
 
 const extracto: Extracto = {
@@ -50,8 +54,8 @@ describe('las dos bases se muestran aparte', () => {
     expect(screen.getByText('Lo facturado en el período')).toBeInTheDocument()
     expect(screen.getByText('La plata que se movió')).toBeInTheDocument()
 
-    expect(bloqueDe('Se facturó')).toHaveTextContent('$120000.00')
-    expect(bloqueDe('Entró')).toHaveTextContent('$22000.00')
+    expect(bloqueDe('Se facturó')).toHaveTextContent('120.000')
+    expect(bloqueDe('Entró')).toHaveTextContent('22.000')
   })
 
   /*
@@ -62,16 +66,16 @@ describe('las dos bases se muestran aparte', () => {
   it('la venta a crédito no entra como plata que entró', () => {
     render(<Totales extracto={extracto} />)
 
-    expect(bloqueDe('Entró')).not.toHaveTextContent('$120000.00')
-    expect(bloqueDe('Neto de caja')).toHaveTextContent('$4000.00')
+    expect(bloqueDe('Entró')).not.toHaveTextContent('120.000')
+    expect(bloqueDe('Neto de caja')).toHaveTextContent('4.000')
   })
 
   it('lo que falta cobrar sale de lo facturado, y no de los medios de entrada', () => {
     render(<Totales extracto={extracto} />)
 
-    expect(bloqueDe('Falta cobrar de lo facturado')).toHaveTextContent('$100000.00')
-    expect(bloqueDe('Efectivo')).toHaveTextContent('$15000.00')
-    expect(bloqueDe('Transferencia')).toHaveTextContent('$7000.00')
+    expect(bloqueDe('Falta cobrar de lo facturado')).toHaveTextContent('100.000')
+    expect(bloqueDe('Efectivo')).toHaveTextContent('15.000')
+    expect(bloqueDe('Transferencia')).toHaveTextContent('7.000')
     // El crédito no es una forma de que entre plata: ya no está entre los medios.
     expect(screen.queryByText('Crédito')).not.toBeInTheDocument()
   })

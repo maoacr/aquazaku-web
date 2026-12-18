@@ -77,7 +77,7 @@ export async function Negocio({
   const porMes = cubetas(extracto.movimientos, { ...rango, granularidad: 'mes' })
 
   const deudaTotal = cartera?.reduce((a, c) => a + Number(c.total), 0) ?? 0
-  const medios = extracto.totales.porMedioDePago
+  const medios = extracto.totales.caja.porMedioDePago
 
   return (
     <div className="grid gap-5">
@@ -109,7 +109,20 @@ export async function Negocio({
         ) : null}
         <Indicador
           etiqueta="Neto del período"
-          valor={pesos(extracto.totales.neto)}
+          /*
+            ── Sale de la base CAJA, y antes no salía de ninguna ───────────────
+
+            La nota siempre dijo «entradas menos salidas», pero el número no era
+            eso: el total del extracto sumaba la venta Y su cobro posterior en el
+            mismo acumulador, así que una venta a crédito cobrada contaba dos
+            veces. Medido contra la base de desarrollo: $665.000 vendidos a
+            crédito y ya cobrados daban $1.330.000 de entradas, y este indicador
+            quedaba inflado un 23 %.
+
+            `caja.neto` es la plata que se movió de verdad — RN-GAS-21. Ahora la
+            nota describe el número en vez de describir lo que se pretendía.
+          */
+          valor={pesos(extracto.totales.caja.neto)}
           nota="entradas menos salidas"
         />
       </FilaDeIndicadores>
@@ -151,24 +164,47 @@ export async function Negocio({
                 valor: Number(medios.transferencia),
                 texto: pesos(medios.transferencia),
               },
-              { etiqueta: 'Crédito', valor: Number(medios.credito), texto: pesos(medios.credito) },
+              {
+                /*
+                  Salía del MISMO acumulador que el efectivo y la transferencia,
+                  o sea que el crédito contaba como plata entrada. Y el cobro de
+                  esa venta volvía a sumar a «Efectivo»: la misma plata, en dos
+                  barras. Ahora sale de la base devengo, que es lo que es.
+                */
+                etiqueta: 'Crédito',
+                valor: Number(extracto.totales.devengado.aCredito),
+                texto: pesos(extracto.totales.devengado.aCredito),
+              },
             ]}
           />
-          {Number(medios.credito) > 0 ? (
+          {Number(extracto.totales.devengado.aCredito) > 0 ? (
+            /*
+              Decía «lo vendido a crédito aparece arriba, en “Por recaudar”», y
+              los dos números no son el mismo: esta barra es lo que se pactó a
+              crédito EN EL PERÍODO, y «Por recaudar» es lo que se debe HOY —
+              dice su propia nota que no sigue el rango. Con los créditos ya
+              cobrados la barra marca $665.000 y el indicador $0, y la frase
+              mandaba a buscar una cifra que no está.
+            */
             <p className="mt-2 text-[12.5px] text-tenue">
-              Lo vendido a crédito aparece arriba, en «Por recaudar».
+              Esta plata no entró el día de la venta. Lo que todavía falta cobrar está arriba, en
+              «Por recaudar».
             </p>
           ) : null}
           {/*
-            `cuadra` viene en la respuesta a propósito: si la descomposición no
-            suma al total de entradas, el panel lo dice en vez de mostrar tres
-            barras que no cierran.
+            ── Acá había un aviso de descuadre, y no podía encenderse ──────────
+
+            Mostraba «la suma no cuadra con el total» cuando `totales.cuadra`
+            venía en `false`. Ese booleano comparaba la descomposición por medio
+            de pago contra el total de entradas, pero las dos cifras se
+            calculaban sobre el MISMO conjunto de filas: la igualdad era
+            tautológica. Y no había forma de construir el caso contrario, porque
+            `medio_de_pago` es `NOT NULL` en `ventas`, `cobros` y `compras`.
+
+            Un aviso que no puede encenderse es peor que ninguno: ocupa el lugar
+            del que sí haría falta. El cuadre de verdad es contra el libro de
+            dinero —plata contra plata— y es otro trabajo. Ver RN-CON-03.
           */}
-          {!extracto.totales.cuadra ? (
-            <p className="mt-2 text-[13px] text-alerta-texto">
-              La suma no cuadra con el total: hay un movimiento sin medio de pago registrado.
-            </p>
-          ) : null}
         </section>
 
         {/*

@@ -172,7 +172,7 @@ export function Mostrador({
   productos: Producto[]
   stock: ResumenDeStock[]
   /**
-   * A qué cuenta puede entrar la plata — RN-GAS-10.
+   * A qué cuenta puede entrar la plata — RN-GAS-21.
    *
    * Solo se usa con transferencia. Llega vacía cuando el rol no ve las cuentas
    * (`siPuedeVerlo` se traga el 403), y entonces la pantalla lo dice en vez de

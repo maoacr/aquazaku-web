@@ -28,10 +28,23 @@ const INICIAL: EstadoDeFormulario = {}
 /**
  * Plata que entra y no es una venta registrada en el mostrador.
  *
- * El recaudo de ventas SÍ se registra acá, y no toca M6: la venta ya quedó
- * escrita cuando ocurrió. En qué cuenta aterrizó el efectivo es un hecho
- * distinto y posterior — en la vida real el vendedor entrega la plata del día y
- * recién ahí está en la caja (RN-GAS-10).
+ * ── El recaudo de ventas ya NO se registra acá — RN-GAS-21 ──────────────────
+ *
+ * Este comentario decía lo contrario, y era lo que mandaba hasta el
+ * 15-dic-2026: la venta quedaba escrita cuando ocurría, y meter el efectivo a
+ * la caja era un acto distinto y posterior que alguien tenía que acordarse de
+ * registrar acá. Eso era RN-GAS-10, y se reemplazó justamente porque depender
+ * de que alguien se acuerde dejaba el libro mostrando menos plata de la que
+ * hay.
+ *
+ * Hoy la venta cobrada en el acto y el abono de un crédito escriben su
+ * `recaudo_de_ventas` **en la misma transacción** que la venta o el cobro.
+ *
+ * ⚠️ `recaudo_de_ventas` sigue en `TIPOS_DE_INGRESO`, así que esta pantalla lo
+ * sigue ofreciendo. Registrarlo a mano cuenta la misma plata dos veces: en el
+ * libro y en «de ventas del día» de la caja del día, que filtra por ese tipo.
+ * Sacarlo es una decisión de producto —qué pasa con las 1.025 ventas
+ * anteriores al 15-dic que quedaron sin movimiento— y está pendiente.
  */
 export function RegistrarIngreso({
   cuentas,

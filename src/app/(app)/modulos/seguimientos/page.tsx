@@ -93,7 +93,7 @@ export default async function SeguimientosPage({
     apiServerFetch<Producto[]>('/productos'),
     apiServerFetch<ResumenDeStock[]>('/stock'),
     /*
-     * A qué cuenta entró la plata — RN-GAS-10. Desde acá se corrige una venta
+     * A qué cuenta entró la plata — RN-GAS-21. Desde acá se corrige una venta
      * (RN-VEN-16), y si esa venta se cobró por transferencia hace falta la
      * cuenta. Bajo `siPuedeVerlo` porque no todos los roles las ven.
      */

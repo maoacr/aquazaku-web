@@ -38,7 +38,7 @@ export function BotonDeNuevaVenta({
   productos: Producto[]
   stock: ResumenDeStock[]
   /**
-   * A qué cuenta puede entrar la plata — RN-GAS-10. Solo se usa con
+   * A qué cuenta puede entrar la plata — RN-GAS-21. Solo se usa con
    * transferencia; llega vacía cuando el rol no ve las cuentas.
    */
   cuentas?: CuentaConSaldo[]

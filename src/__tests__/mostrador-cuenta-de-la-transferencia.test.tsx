@@ -12,7 +12,7 @@ vi.mock('@/app/(app)/modulos/ventas/actions', () => ({
 }))
 
 /**
- * A qué cuenta entró la plata — RN-GAS-10, del lado de la pantalla.
+ * A qué cuenta entró la plata — RN-GAS-21, del lado de la pantalla.
  *
  * ── Por qué el desplegable aparece y desaparece ─────────────────────────────
  *

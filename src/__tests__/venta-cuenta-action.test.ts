@@ -11,7 +11,7 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 const { apiServerFetchRaw } = await import('@/lib/api-server')
 
 /**
- * A qué cuenta entró la plata — RN-GAS-10.
+ * A qué cuenta entró la plata — RN-GAS-21.
  *
  * ── Por qué este archivo existe ─────────────────────────────────────────────
  *

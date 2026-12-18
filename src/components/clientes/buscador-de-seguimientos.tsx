@@ -71,7 +71,7 @@ export function BuscadorDeSeguimientos({
   stock: ResumenDeStock[]
   /** El `?q=` con el que se llegó, cuando se llegó siguiendo un aviso. */
   /**
-   * A qué cuenta puede entrar la plata — RN-GAS-10. Solo la usa la corrección,
+   * A qué cuenta puede entrar la plata — RN-GAS-21. Solo la usa la corrección,
    * y solo con transferencia; vacía cuando el rol no ve las cuentas.
    */
   cuentas?: CuentaConSaldo[]

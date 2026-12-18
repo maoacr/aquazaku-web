@@ -125,7 +125,7 @@ export default async function FichaDeClientePage({
     siPuedeVerlo(apiServerFetch<Producto[]>('/productos')),
     siPuedeVerlo(apiServerFetch<ResumenDeStock[]>('/stock')),
     /*
-     * A qué cuenta entró la plata — RN-GAS-10. La usan el abono por
+     * A qué cuenta entró la plata — RN-GAS-21. La usan el abono por
      * transferencia y la corrección de una venta. Bajo `siPuedeVerlo` porque no
      * todos los roles ven las cuentas, y en ese caso las dos pantallas lo dicen
      * en vez de dejar rebotar un 422 en `api/`.

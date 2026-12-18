@@ -31,7 +31,7 @@ async function mensajeDeError(res: Response, generico: string): Promise<string> 
 }
 
 /**
- * A qué cuenta entró la plata — RN-GAS-10.
+ * A qué cuenta entró la plata — RN-GAS-21.
  *
  * Desde la migración 0036 una venta o un cobro cobrados en el acto escriben un
  * ingreso en el libro de dinero, y la cuenta hace falta solo con transferencia:

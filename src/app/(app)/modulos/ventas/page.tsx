@@ -34,7 +34,7 @@ export default async function VentasPage({
     apiServerFetch<Producto[]>('/productos'),
     apiServerFetch<ResumenDeStock[]>('/stock'),
     /*
-     * A qué cuenta entró la plata — RN-GAS-10. Opcional porque no todos los
+     * A qué cuenta entró la plata — RN-GAS-21. Opcional porque no todos los
      * roles ven las cuentas: quien no las vea no puede cobrar por
      * transferencia, y el mostrador lo dice en vez de dejarlo rebotar en `api/`
      * con un 422 que quien atiende no puede explicar.

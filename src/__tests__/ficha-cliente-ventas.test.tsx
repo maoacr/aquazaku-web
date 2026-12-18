@@ -121,7 +121,7 @@ function responde({ ventas = [] as VentaDelListado[] | null } = {}) {
 
     /*
      * Las cuentas bajan para el abono por transferencia y para corregir una
-     * venta cobrada así — RN-GAS-10. Van con el mismo 403 que las ventas por la
+     * venta cobrada así — RN-GAS-21. Van con el mismo 403 que las ventas por la
      * misma razón: quien no ve ventas no dibuja acciones sobre ellas.
      */
     if (ruta === '/cuentas') {

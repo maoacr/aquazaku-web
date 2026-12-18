@@ -130,7 +130,7 @@ describe('las constantes que `api/` también define', () => {
     }
   })
 
-  /** RN-GAS-10. Los cinco orígenes de ingreso, con el recaudo de ventas entre ellos. */
+  /** RN-GAS-21. Los cinco orígenes de ingreso, con el recaudo de ventas entre ellos. */
   it('hay cinco orígenes de ingreso, los mismos que el enum de `api/`', () => {
     const tipos: TipoDeIngreso[] = [...TIPOS_DE_INGRESO]
 

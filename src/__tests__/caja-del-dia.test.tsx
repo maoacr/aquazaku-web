@@ -105,13 +105,21 @@ describe('cuando no cuadra', () => {
   })
 })
 
+/**
+ * ── Un día sin movimiento sigue mostrando la estructura ─────────────────────
+ *
+ * La primera versión reemplazaba las dos columnas por una frase, con el
+ * argumento de que seis ceros alineados son ruido. El argumento era malo: la
+ * primera vez que alguien abre la tarjeta en un día tranquilo —que es el caso
+ * más probable, porque se abre al cerrar la caja antes de vender— no puede
+ * saber qué contesta. Esconder la estructura ahorra ruido y cuesta entender,
+ * y entender se paga una sola vez.
+ *
+ * Ahora las columnas se dibujan siempre y la frase queda como una línea más.
+ */
 describe('un día sin movimiento', () => {
-  /*
-   * Con todo en cero, la grilla de cifras serían seis ceros alineados pidiendo
-   * que alguien los lea. Una frase dice lo mismo y se entiende de un vistazo.
-   */
-  it('lo dice en una frase en vez de pintar una grilla de ceros', () => {
-    const vacia: DatosDeLaCaja = {
+  const vacia = (): DatosDeLaCaja => {
+    const sinNada: DatosDeLaCaja = {
       dia: '2026-12-15',
       vendido: { total: '0.00', enEfectivo: '0.00', porTransferencia: '0.00', aCredito: '0.00' },
       entro: {
@@ -122,10 +130,36 @@ describe('un día sin movimiento', () => {
       },
       cuadra: true,
     }
+    return sinNada
+  }
 
-    render(<CajaDelDia caja={vacia} />)
+  /*
+   * `toBeVisible` y no `toBeInTheDocument`: `getByText` encuentra elementos
+   * ocultos, así que la versión con `toBeInTheDocument` pasaba igual poniéndole
+   * `hidden` a la grilla. Lo delató la ablación — un test que no distingue
+   * «está» de «se ve» no sirve para un cambio que es justamente sobre eso.
+   */
+  it('sigue mostrando las dos columnas, con sus ceros', () => {
+    render(<CajaDelDia caja={vacia()} />)
+
+    expect(screen.getByText('Vendido')).toBeVisible()
+    expect(screen.getByText('Entró')).toBeVisible()
+    expect(screen.getByText('A crédito')).toBeVisible()
+  })
+
+  it('y lo dice, además de mostrarlas', () => {
+    render(<CajaDelDia caja={vacia()} />)
 
     expect(screen.getByText(/todavía no hay ventas/i)).toBeInTheDocument()
-    expect(screen.queryByText('Vendido')).toBeNull()
+  })
+
+  /*
+   * El desglose por cuenta SÍ desaparece, y eso no cambia: ahí no hay ceros que
+   * mostrar, simplemente no hay cuentas que listar.
+   */
+  it('omite el desglose por cuenta, que no tiene nada que listar', () => {
+    render(<CajaDelDia caja={vacia()} />)
+
+    expect(screen.queryByText('A qué cuenta entró')).toBeNull()
   })
 })

@@ -83,7 +83,7 @@ describe('las constantes que `api/` también define', () => {
    * El espejo es `api/src/lib/__tests__/constantes-espejo.test.ts`, que fija la
    * misma lista contra el enum `tipo_de_egreso` de la base.
    */
-  it('hay diecisiete tipos de gasto, los mismos que el enum de `api/`', () => {
+  it('hay dieciocho tipos de gasto, los mismos que el enum de `api/`', () => {
     const tipos: TipoDeEgreso[] = [...TIPOS_DE_EGRESO]
 
     expect(
@@ -107,6 +107,8 @@ describe('las constantes que `api/` también define', () => {
         'mueble',
         'transporte',
         'comision_bancaria',
+        /* No se elige desde la pantalla, pero el libro lo nombra — RN-GAS-22. */
+        'devolucion_a_cliente',
         'otro',
       ].sort(),
     )
@@ -150,19 +152,47 @@ describe('las constantes que `api/` también define', () => {
  * se queda fuera de todos los grupos, **desaparece del desplegable** sin que
  * falle nada — el mismo modo de falla silencioso que vigila el espejo del enum,
  * un nivel más abajo.
+ *
+ * ── Menos uno, y a propósito — RN-GAS-22 ───────────────────────────────────
+ *
+ * `devolucion_a_cliente` NO se ofrece. Ese egreso lo escribe la devolución en
+ * su propia transacción, y cargarlo a mano sacaría la misma plata dos veces.
+ * Está en `TIPOS_DE_EGRESO` porque el libro tiene que saber cómo se llama un
+ * movimiento ya escrito, y fuera de los grupos porque nadie lo elige.
+ *
+ * Es la misma separación que `TIPOS_DE_INGRESO` y `TIPOS_DE_INGRESO_A_MANO`.
  */
+const NO_SE_ELIGEN = ['devolucion_a_cliente'] as const
+
 describe('los grupos del desplegable de gastos', () => {
-  it('cubren exactamente los diecisiete tipos, sin repetir ninguno', async () => {
+  it('cubren todos los tipos que se pueden elegir, sin repetir ninguno', async () => {
     const { GRUPOS_DE_EGRESO, TIPOS_DE_EGRESO } = await import('@/lib/gastos')
     const agrupados = GRUPOS_DE_EGRESO.flatMap((g) => g.tipos)
+    const elegibles = TIPOS_DE_EGRESO.filter(
+      (t) => !NO_SE_ELIGEN.includes(t as (typeof NO_SE_ELIGEN)[number]),
+    )
 
     expect(
       [...agrupados].sort(),
       'un tipo que no esté en ningún grupo no aparece en el desplegable, y nada falla',
-    ).toEqual([...TIPOS_DE_EGRESO].sort())
+    ).toEqual([...elegibles].sort())
 
     expect(new Set(agrupados).size, 'un tipo en dos grupos se ofrece dos veces').toBe(
       agrupados.length,
+    )
+  })
+
+  /*
+   * Y el que no se elige, que siga sin elegirse: si alguien lo agrega a un
+   * grupo «para completar», la pantalla vuelve a ofrecer sacar la misma plata
+   * dos veces.
+   */
+  it('y no ofrecen el reembolso, que lo escribe la devolución sola', async () => {
+    const { GRUPOS_DE_EGRESO, TIPOS_DE_EGRESO } = await import('@/lib/gastos')
+
+    expect(GRUPOS_DE_EGRESO.flatMap((g) => g.tipos)).not.toContain('devolucion_a_cliente')
+    expect(TIPOS_DE_EGRESO, 'el libro lo necesita para nombrar lo ya escrito').toContain(
+      'devolucion_a_cliente',
     )
   })
 })

@@ -146,21 +146,31 @@ describe('el formulario manda lo que se llenó', () => {
   })
 
   /*
-   * Los catorce tipos tienen que estar TODOS elegibles. Agrupar con
+   * Los tipos agrupados tienen que estar TODOS elegibles. Agrupar con
    * `<optgroup>` es cosmético, pero un tipo que se caiga de los grupos
    * desaparece del desplegable sin que falle nada.
+   *
+   * La lista de referencia son los GRUPOS y no `TIPOS_DE_EGRESO`: desde
+   * RN-GAS-22 esa última tiene uno que no se ofrece —`devolucion_a_cliente`,
+   * que lo escribe la devolución sola— y el libro lo necesita igual para
+   * nombrar lo ya escrito.
    */
-  it('ofrece los diecisiete tipos, agrupados por categoría', async () => {
-    const { GRUPOS_DE_EGRESO, TIPOS_DE_EGRESO } = await import('@/lib/gastos')
+  it('ofrece todos los tipos agrupados, por categoría', async () => {
+    const { GRUPOS_DE_EGRESO } = await import('@/lib/gastos')
 
     render(<RegistrarGasto cuentas={[cajaMenor]} proveedores={[]} hoy={HOY} />)
     await userEvent.click(screen.getByRole('button', { name: /Registrar pago/ }))
 
     const opciones = screen.getAllByRole('option').map((o) => (o as HTMLOptionElement).value)
 
-    for (const tipo of TIPOS_DE_EGRESO) {
+    for (const tipo of GRUPOS_DE_EGRESO.flatMap((g) => g.tipos)) {
       expect(opciones, `«${tipo}» no se puede elegir desde la pantalla`).toContain(tipo)
     }
+
+    expect(
+      opciones,
+      'el reembolso lo escribe la devolución: ofrecerlo saca la misma plata dos veces',
+    ).not.toContain('devolucion_a_cliente')
 
     for (const grupo of GRUPOS_DE_EGRESO) {
       expect(screen.getByRole('group', { name: grupo.titulo })).toBeInTheDocument()

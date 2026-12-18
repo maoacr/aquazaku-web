@@ -115,6 +115,15 @@ export const GRUPOS_DE_EGRESO: ReadonlyArray<{
   { titulo: 'Compras y equipo', tipos: ['equipo', 'mueble', 'otro'] },
 ] as const
 
+/**
+ * Los cinco orígenes que existen — espejo del enum `tipo_de_ingreso` de `api/`.
+ *
+ * `recaudo_de_ventas` está acá y tiene que seguir estando: lo escribe la venta
+ * al cobrarse (RN-GAS-21) y las filas cargadas a mano antes del 15-dic-2026 lo
+ * usan, así que el libro necesita saber cómo se llaman.
+ *
+ * Para OFRECERLO en un formulario está la lista de abajo, que no es esta.
+ */
 export const TIPOS_DE_INGRESO: readonly TipoDeIngreso[] = [
   'recaudo_de_ventas',
   'aporte_socio',
@@ -122,6 +131,21 @@ export const TIPOS_DE_INGRESO: readonly TipoDeIngreso[] = [
   'devolucion_de_proveedor',
   'otro',
 ] as const
+
+/**
+ * Los que alguien puede elegir al registrar un ingreso — RN-GAS-21.
+ *
+ * Sin el recaudo de ventas. La venta cobrada en el acto y el abono de un
+ * crédito escriben el suyo en su propia transacción; cargarlo de nuevo acá
+ * cuenta la misma plata dos veces, una en el saldo de la cuenta y otra en «de
+ * ventas del día» del cierre de caja, que filtra por ese tipo.
+ *
+ * `api/` lo rechaza igual, con `RECAUDO_NO_SE_CARGA_A_MANO`. Esta lista es para
+ * que la pantalla no ofrezca algo que va a fallar.
+ */
+export const TIPOS_DE_INGRESO_A_MANO: readonly TipoDeIngreso[] = TIPOS_DE_INGRESO.filter(
+  (t) => t !== 'recaudo_de_ventas',
+)
 
 export const ETIQUETA_DE_INGRESO: Record<TipoDeIngreso, string> = {
   recaudo_de_ventas: 'Recaudo de ventas',

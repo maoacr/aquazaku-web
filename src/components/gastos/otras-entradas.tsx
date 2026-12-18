@@ -12,7 +12,7 @@ import { FormError } from '@/components/auth/form-error'
 import { Estado } from '@/components/ui/estado'
 import type { CuentaConSaldo, TipoDeIngreso } from '@/lib/api-types'
 import { useAvisoDeExito, useSelectResistenteAlReset } from '@/lib/formulario-cliente'
-import { ETIQUETA_DE_INGRESO, TIPOS_DE_INGRESO } from '@/lib/gastos'
+import { ETIQUETA_DE_INGRESO, TIPOS_DE_INGRESO_A_MANO } from '@/lib/gastos'
 import { aCentavos, pesos } from '@/lib/plata'
 
 const INICIAL: EstadoDeFormulario = {}
@@ -28,23 +28,25 @@ const INICIAL: EstadoDeFormulario = {}
 /**
  * Plata que entra y no es una venta registrada en el mostrador.
  *
- * ── El recaudo de ventas ya NO se registra acá — RN-GAS-21 ──────────────────
+ * ── El recaudo de ventas ya no se elige acá — RN-GAS-21 ─────────────────────
  *
- * Este comentario decía lo contrario, y era lo que mandaba hasta el
+ * Este encabezado decía lo contrario, y era lo que mandaba hasta el
  * 15-dic-2026: la venta quedaba escrita cuando ocurría, y meter el efectivo a
- * la caja era un acto distinto y posterior que alguien tenía que acordarse de
- * registrar acá. Eso era RN-GAS-10, y se reemplazó justamente porque depender
- * de que alguien se acuerde dejaba el libro mostrando menos plata de la que
- * hay.
+ * la caja era un acto distinto y posterior que alguien registraba acá. Eso era
+ * RN-GAS-10, y se reemplazó porque depender de que alguien se acuerde dejaba el
+ * libro mostrando menos plata de la que hay.
  *
  * Hoy la venta cobrada en el acto y el abono de un crédito escriben su
- * `recaudo_de_ventas` **en la misma transacción** que la venta o el cobro.
+ * `recaudo_de_ventas` en la MISMA transacción que la venta o el cobro. Elegirlo
+ * de nuevo acá contaba la misma plata dos veces: en el saldo de la cuenta y en
+ * «de ventas del día» del cierre de caja, que filtra por ese tipo.
  *
- * ⚠️ `recaudo_de_ventas` sigue en `TIPOS_DE_INGRESO`, así que esta pantalla lo
- * sigue ofreciendo. Registrarlo a mano cuenta la misma plata dos veces: en el
- * libro y en «de ventas del día» de la caja del día, que filtra por ese tipo.
- * Sacarlo es una decisión de producto —qué pasa con las 1.025 ventas
- * anteriores al 15-dic que quedaron sin movimiento— y está pendiente.
+ * Por eso el `select` se arma con `TIPOS_DE_INGRESO_A_MANO` y no con la lista
+ * espejo del enum, y `api/` lo rechaza igual con `RECAUDO_NO_SE_CARGA_A_MANO`.
+ *
+ * Las 1.025 ventas anteriores al 15-dic siguen sin movimiento, y eso no cambia:
+ * de una venta vieja no se sabe a qué cuenta entró la plata, e inventarlo sería
+ * escribir un hecho falso en el libro.
  */
 export function RegistrarIngreso({
   cuentas,
@@ -109,7 +111,7 @@ export function RegistrarIngreso({
             className="aq-campo"
           >
             <option value="">Elija…</option>
-            {TIPOS_DE_INGRESO.map((t) => (
+            {TIPOS_DE_INGRESO_A_MANO.map((t) => (
               <option key={t} value={t}>
                 {ETIQUETA_DE_INGRESO[t]}
               </option>

@@ -11,15 +11,35 @@ import { cubetas, periodoAnterior, totalesDelPeriodo, variacion } from '@/lib/ta
  * la suma arrastra error de coma flotante.
  */
 
+/**
+ * Un movimiento como lo arma `api/`, no como quedaría escribiéndolo a mano.
+ *
+ * El `signo`, las `bases` y el `renglonDeDevengo` SALEN DEL TIPO, igual que en
+ * `modules/contador/extracto.ts`. Dejarlos fijos en los del caso más común
+ * hacía que `mov({ tipo: 'compra' })` devolviera una compra con el renglón de
+ * una venta: un movimiento que no existe, y que hacía pasar o fallar tests por
+ * una razón que no era la que decía el título.
+ */
+const PERFIL: Record<
+  MovimientoDePlata['tipo'],
+  Pick<MovimientoDePlata, 'signo' | 'bases' | 'renglonDeDevengo' | 'medioDePago'>
+> = {
+  venta: { signo: 1, bases: ['devengo', 'caja'], renglonDeDevengo: 'ingresos', medioDePago: 'efectivo' },
+  recargo: { signo: 1, bases: ['devengo', 'caja'], renglonDeDevengo: 'ingresos', medioDePago: 'efectivo' },
+  cobro: { signo: 1, bases: ['caja'], renglonDeDevengo: null, medioDePago: 'efectivo' },
+  devolucion: { signo: -1, bases: ['devengo'], renglonDeDevengo: 'ingresos', medioDePago: null },
+  compra: { signo: -1, bases: ['devengo', 'caja'], renglonDeDevengo: 'egresos', medioDePago: 'efectivo' },
+}
+
 function mov(sobrescribe: Partial<MovimientoDePlata> = {}): MovimientoDePlata {
+  const tipo = sobrescribe.tipo ?? 'venta'
+
   return {
     fecha: '2026-09-10',
-    tipo: 'venta',
+    tipo,
     contraparte: 'Panadería',
     monto: '100000.00',
-    signo: 1,
-    medioDePago: 'efectivo',
-    bases: ['devengo', 'caja'],
+    ...PERFIL[tipo],
     documentoId: 'id',
     detalle: null,
     ...sobrescribe,
@@ -64,18 +84,39 @@ describe('qué cuenta como vendido y qué como cobrado', () => {
    * ── Lo que NO entra, y por qué ────────────────────────────────────────────
    *
    * La compra es plata que SALE: sumarla a «vendido» invertiría el signo del
-   * negocio. La devolución acredita contra la deuda y tampoco es una venta.
-   * Las dos están en el extracto porque el contador las concilia; este gráfico
-   * contesta otra pregunta.
+   * negocio, y restarla lo confundiría con una devolución. Está en el extracto
+   * porque el contador la concilia; este gráfico contesta otra pregunta.
+   *
+   * La devolución sí entra, restando — RN-CON-11, abajo.
    */
-  it('la compra y la devolución no son ni venta ni cobro', () => {
-    const [punto] = cubetas(
-      [mov({ tipo: 'compra', monto: '900000.00', signo: -1 }), mov({ tipo: 'devolucion', monto: '20000.00', signo: -1 })],
-      { desde: '2026-09-10', hasta: '2026-09-10', granularidad: 'dia' },
-    )
+  it('la compra no es ni venta ni cobro', () => {
+    const [punto] = cubetas([mov({ tipo: 'compra', monto: '900000.00' })], {
+      desde: '2026-09-10',
+      hasta: '2026-09-10',
+      granularidad: 'dia',
+    })
 
     expect(punto!.vendido).toBe(0)
     expect(punto!.cobrado).toBe(0)
+  })
+
+  /*
+   * ── La devolución baja lo vendido — RN-CON-11 ─────────────────────────────
+   *
+   * Lo devuelto nunca fue venta. Contarlo deja facturación fantasma en el home,
+   * y encima lo descuadra contra el «Se facturó» de Reportes, que sí lo resta.
+   */
+  it('la devolución resta en la cubeta del día en que se devolvió', () => {
+    const puntos = cubetas(
+      [
+        mov({ fecha: '2026-09-10', monto: '100000.00' }),
+        mov({ fecha: '2026-09-11', tipo: 'devolucion', monto: '15000.00' }),
+      ],
+      { desde: '2026-09-10', hasta: '2026-09-11', granularidad: 'dia' },
+    )
+
+    expect(puntos[0]!.vendido).toBe(100000)
+    expect(puntos[1]!.vendido).toBe(-15000)
   })
 })
 
@@ -172,11 +213,42 @@ describe('los totales del período', () => {
     const t = totalesDelPeriodo([
       mov({ monto: '100000.00' }),
       mov({ tipo: 'cobro', monto: '40000.00' }),
-      mov({ tipo: 'compra', monto: '10000.00', signo: -1 }),
+      mov({ tipo: 'compra', monto: '10000.00' }),
     ])
 
     expect(t.vendido).toBe('100000.00')
     expect(t.cobrado).toBe('40000.00')
+  })
+
+  /*
+   * ── La devolución baja lo vendido — RN-CON-11 ─────────────────────────────
+   *
+   * Lo devuelto nunca fue venta. Si «Vendido en el período» lo sigue contando,
+   * el home muestra facturación fantasma — y además deja de coincidir con el
+   * «Se facturó» de Reportes, que sí lo resta. Dos cifras del mismo concepto
+   * que no coinciden obligan a desconfiar de las dos.
+   */
+  it('la devolución resta de lo vendido', () => {
+    const t = totalesDelPeriodo([
+      mov({ monto: '100000.00' }),
+      mov({ tipo: 'devolucion', monto: '15000.00' }),
+    ])
+
+    expect(t.vendido).toBe('85000.00')
+  })
+
+  /*
+   * La compra lleva `signo: -1` igual que la devolución y NO toca ninguna de
+   * las dos series: es un costo causado, no una venta que no existió. Si la
+   * regla se escribiera mirando el signo en vez del renglón, acá se colaría.
+   */
+  it('la compra no baja lo vendido', () => {
+    const t = totalesDelPeriodo([
+      mov({ monto: '100000.00' }),
+      mov({ tipo: 'compra', monto: '10000.00' }),
+    ])
+
+    expect(t.vendido).toBe('100000.00')
   })
 })
 

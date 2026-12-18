@@ -36,6 +36,7 @@ const movimiento = (extra: Partial<MovimientoDePlata> = {}): MovimientoDePlata =
   signo: 1,
   medioDePago: 'efectivo',
   bases: ['devengo', 'caja'],
+  renglonDeDevengo: 'ingresos',
   documentoId: 'abc-123',
   detalle: null,
   ...extra,
@@ -46,7 +47,13 @@ const extracto = (movimientos: MovimientoDePlata[]): Extracto => ({
   hasta: '2026-12-31',
   movimientos,
   totales: {
-    devengado: { ingresos: '0.00', egresos: '0.00', resultado: '0.00', aCredito: '0.00' },
+    devengado: {
+      ingresos: '0.00',
+      egresos: '0.00',
+      resultado: '0.00',
+      aCredito: '0.00',
+      devoluciones: '0.00',
+    },
     caja: {
       entradas: '0.00',
       salidas: '0.00',
@@ -83,7 +90,13 @@ describe('la tabla del resumen mensual', () => {
   const mes = (sobrescribe: Partial<Mes> = {}): Mes => ({
     mes: '2026-11',
     totales: {
-      devengado: { ingresos: '1200000.00', egresos: '0.00', resultado: '1200000.00', aCredito: '0.00' },
+      devengado: {
+        ingresos: '1200000.00',
+        egresos: '0.00',
+        resultado: '1200000.00',
+        aCredito: '0.00',
+        devoluciones: '0.00',
+      },
       caja: {
         entradas: '950000.00',
         salidas: '0.00',

@@ -24,8 +24,22 @@ import { aCentavos, aMonto } from '@/lib/plata'
  * en SQL, no partir esta lógica en dos.
  */
 
-/** Qué tipo del extracto alimenta cada serie. Lo demás no es ninguna de las dos. */
-const VENDIDO: TipoDeMovimientoDePlata[] = ['venta', 'recargo']
+/**
+ * Qué alimenta cada serie.
+ *
+ * ── Lo vendido se lee del renglón, no del tipo — RN-CON-11 ──────────────────
+ *
+ * Había una lista `['venta', 'recargo']`, y la devolución quedaba afuera: el
+ * home contaba como vendido algo que el cliente devolvió, y encima dejaba de
+ * coincidir con el «Se facturó» de Reportes, que sí lo resta.
+ *
+ * Se mira `renglonDeDevengo === 'ingresos'` y se multiplica por el `signo`, que
+ * es exactamente la regla que `api/` ya declara fila por fila. Así no hay una
+ * segunda definición de «qué cuenta como venta» que pueda irse quedando vieja.
+ *
+ * Y NO alcanza con mirar el signo: la compra también es `-1`, y no es una
+ * venta que no existió sino un costo que sí se causó. Por eso va el renglón.
+ */
 const COBRADO: TipoDeMovimientoDePlata[] = ['cobro']
 
 export interface RangoDelTablero {
@@ -61,8 +75,8 @@ export function cubetas(
   )
 
   for (const m of movimientos) {
-    const serie = VENDIDO.includes(m.tipo) ? 'vendido' : COBRADO.includes(m.tipo) ? 'cobrado' : null
-    if (!serie) continue
+    const esVendido = m.renglonDeDevengo === 'ingresos'
+    if (!esVendido && !COBRADO.includes(m.tipo)) continue
 
     const cubeta = acumulado.get(llaveDe(m.fecha, granularidad))
     // Un movimiento fuera del rango no se fuerza adentro: si llegara uno, es
@@ -70,7 +84,10 @@ export function cubetas(
     // escondería.
     if (!cubeta) continue
 
-    cubeta[serie] += aCentavos(m.monto)
+    // El signo solo manda del lado vendido: una devolución resta ahí mismo, y
+    // una cubeta puede quedar en negativo. Eso es lo que pasó ese día.
+    if (esVendido) cubeta.vendido += m.signo * aCentavos(m.monto)
+    else cubeta.cobrado += aCentavos(m.monto)
   }
 
   return llaves.map(({ llave, etiqueta }) => {
@@ -89,7 +106,7 @@ export function totalesDelPeriodo(movimientos: MovimientoDePlata[]): {
   let cobrado = 0
 
   for (const m of movimientos) {
-    if (VENDIDO.includes(m.tipo)) vendido += aCentavos(m.monto)
+    if (m.renglonDeDevengo === 'ingresos') vendido += m.signo * aCentavos(m.monto)
     else if (COBRADO.includes(m.tipo)) cobrado += aCentavos(m.monto)
   }
 

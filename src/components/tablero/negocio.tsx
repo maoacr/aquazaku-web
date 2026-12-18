@@ -82,11 +82,23 @@ export async function Negocio({
   return (
     <div className="grid gap-5">
       <FilaDeIndicadores>
+        {/*
+          ── Lo devuelto ya está restado, y se dice — RN-CON-11 ──────────────
+
+          Antes este número contaba las devoluciones como venta: plata fantasma
+          que además no coincidía con el «Se facturó» de Reportes. Ahora se
+          resta, y cuando hubo devoluciones la nota lo explica en vez de dejar
+          un número más chico sin motivo.
+        */}
         <Indicador
           etiqueta="Vendido en el período"
           valor={pesos(hoy.vendido)}
           {...(antes ? { comparacion: variacion(hoy.vendido, antes.vendido) } : {})}
-          nota="contra el período anterior"
+          nota={
+            Number(extracto.totales.devengado.devoluciones) > 0
+              ? `neto de ${pesos(extracto.totales.devengado.devoluciones)} devueltos`
+              : 'contra el período anterior'
+          }
         />
         <Indicador
           etiqueta="Cobrado en el período"

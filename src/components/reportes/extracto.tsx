@@ -2,6 +2,7 @@ import { CalendarSearch } from 'lucide-react'
 import { Cifra } from '@/components/stock/cifra'
 import { Vacio } from '@/components/ui/vacio'
 import type { Extracto, MovimientoDePlata } from '@/lib/api-types'
+import { pesos } from '@/lib/plata'
 import { type Columna, columnasVisibles } from './columnas'
 
 /**
@@ -74,9 +75,12 @@ function Fila({ movimiento: m, columnas }: { movimiento: MovimientoDePlata; colu
               : 'py-2 pr-4 text-secundario'
           }
         >
-          {/* El menos tipográfico solo en pantalla: en el CSV va el guion ASCII,
-              que es lo único que una hoja de cálculo lee como número negativo. */}
-          {c.numerica ? c.valor(m).replace('-', '\u2212') : c.valor(m)}
+          {/* El separador de miles y el menos tipográfico son decoración de
+              pantalla: en el CSV va el monto crudo con sus dos decimales y el
+              guion ASCII, que es lo único que una hoja de cálculo lee como
+              número. La columna numérica es siempre la del monto, así que
+              `pesos` nunca recibe un texto. */}
+          {c.numerica ? pesos(c.valor(m)).replace('-', '\u2212') : c.valor(m)}
         </td>
       ))}
     </tr>
@@ -160,7 +164,7 @@ function Tarjeta({
   return (
     <div className="aq-tarjeta grid gap-1 p-4">
       <p className="aq-micro text-tenue">{titulo}</p>
-      <Cifra tamano={destacado ? 'grande' : 'cuerpo'}>${monto}</Cifra>
+      <Cifra tamano={destacado ? 'grande' : 'cuerpo'}>{pesos(monto)}</Cifra>
     </div>
   )
 }
@@ -169,7 +173,7 @@ function Renglon({ etiqueta, monto }: { etiqueta: string; monto: string }) {
   return (
     <div className="flex items-baseline justify-between gap-2 sm:block">
       <dt className="text-[13px] text-tenue">{etiqueta}</dt>
-      <dd className="aq-cifra text-[15px] text-principal tabular-nums">${monto}</dd>
+      <dd className="aq-cifra text-[15px] text-principal tabular-nums">{pesos(monto)}</dd>
     </div>
   )
 }

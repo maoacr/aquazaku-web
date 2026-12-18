@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import type { Mes } from '@/lib/api-types'
+import { pesos } from '@/lib/plata'
 import { NOMBRE } from './columnas'
 
 /**
@@ -55,7 +56,7 @@ export function TablaMensual({ meses }: { meses: Mes[] }) {
                     key={t}
                     className="aq-cifra py-2 pr-4 text-right text-secundario tabular-nums"
                   >
-                    {m.porTipo[t]}
+                    {pesos(m.porTipo[t])}
                   </td>
                 ))}
 
@@ -70,7 +71,7 @@ export function TablaMensual({ meses }: { meses: Mes[] }) {
                       sin movimientos
                     </span>
                   ) : (
-                    <span className="text-principal">{m.totales.caja.neto}</span>
+                    <span className="text-principal">{pesos(m.totales.caja.neto)}</span>
                   )}
                 </td>
               </tr>

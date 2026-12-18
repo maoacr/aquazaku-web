@@ -1070,6 +1070,8 @@ export type TipoDeEgreso =
   | 'mueble'
   | 'transporte'
   | 'comision_bancaria'
+  /** La plata que vuelve al cliente por una devolución — RN-GAS-22. */
+  | 'devolucion_a_cliente'
   | 'otro'
 
 /** De dónde vino la plata que entró — espejo de `tipo_de_ingreso`. */

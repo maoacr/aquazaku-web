@@ -27,6 +27,7 @@ export const TIPOS_DE_EGRESO: readonly TipoDeEgreso[] = [
   'litografia',
   'impuesto',
   'comision_bancaria',
+  'devolucion_a_cliente',
   'equipo',
   'mueble',
   'otro',
@@ -54,6 +55,7 @@ export const ETIQUETA_DE_EGRESO: Record<TipoDeEgreso, string> = {
   litografia: 'Litografía',
   impuesto: 'Impuesto',
   comision_bancaria: 'Comisión bancaria',
+  devolucion_a_cliente: 'Devolución a cliente',
   equipo: 'Equipo',
   mueble: 'Mueble',
   otro: 'Otro',
@@ -75,6 +77,7 @@ export const AYUDA_DE_EGRESO: Record<TipoDeEgreso, string> = {
   litografia: 'Facturas, stickers, publicidad, banners',
   impuesto: 'Impuestos y declaraciones',
   comision_bancaria: 'Cuota de manejo, 4x1000, costo de transferencia',
+  devolucion_a_cliente: 'La plata que vuelve cuando el cliente devuelve algo que ya pagó',
   equipo: 'Computadores, teléfonos, impresoras',
   mueble: 'Mesas, estantes, sillas',
   otro: 'Lo que no encaja en ninguno — queda para revisar',
@@ -113,6 +116,13 @@ export const GRUPOS_DE_EGRESO: ReadonlyArray<{
     tipos: ['software', 'litografia', 'impuesto', 'comision_bancaria'],
   },
   { titulo: 'Compras y equipo', tipos: ['equipo', 'mueble', 'otro'] },
+  /*
+   * `devolucion_a_cliente` NO está en ningún grupo, a propósito — RN-GAS-22.
+   * Ese egreso lo escribe la devolución en su propia transacción; ofrecerlo acá
+   * dejaría que alguien lo cargue a mano y la misma plata saldría dos veces.
+   * `api/` lo rechaza igual. Está en `TIPOS_DE_EGRESO` porque el libro tiene
+   * que saber cómo se llama un movimiento ya escrito.
+   */
 ] as const
 
 /**

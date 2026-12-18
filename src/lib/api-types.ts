@@ -769,6 +769,12 @@ export interface MovimientoDePlata {
    * `caja`. Es lo que evita contar esa plata dos veces.
    */
   bases: ('devengo' | 'caja')[]
+  /**
+   * De qué lado del devengo cae, cuando lo toca — RN-CON-11. `ingresos` suma o
+   * resta a lo facturado según el `signo`; `egresos` es lo que se causó.
+   * `null` cuando el hecho es solo caja, como un cobro.
+   */
+  renglonDeDevengo: 'ingresos' | 'egresos' | null
   documentoId: string
   detalle: string | null
 }
@@ -794,6 +800,8 @@ export interface Extracto {
       resultado: string
       /** De los ingresos, cuánto se pactó a crédito y todavía no entró. */
       aCredito: string
+      /** Cuánto de lo facturado volvió. Ya está restado de `ingresos`. */
+      devoluciones: string
     }
     /** La plata que se movió de verdad. */
     caja: {

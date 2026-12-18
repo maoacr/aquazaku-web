@@ -120,8 +120,26 @@ export function Totales({ extracto }: { extracto: Extracto }) {
       <div className="grid gap-2">
         <p className="aq-micro text-tenue">Lo facturado en el período</p>
         <div className="grid gap-3 sm:grid-cols-3">
-          <Tarjeta titulo="Se facturó" monto={totales.devengado.ingresos} />
-          <Tarjeta titulo="Se causó" monto={totales.devengado.egresos} />
+          {/*
+            ── Un total más chico tiene que decir por qué — RN-CON-11 ────────
+
+            Lo devuelto se resta de lo facturado, así que «Se facturó» puede no
+            coincidir con la suma de las ventas de la tabla de abajo. Sin la
+            nota, esa diferencia parece un error del reporte y manda a alguien
+            a sumar a mano.
+          */}
+          <Tarjeta
+            titulo="Se facturó"
+            monto={totales.devengado.ingresos}
+            {...(Number(totales.devengado.devoluciones) > 0
+              ? { nota: `neto de ${pesos(totales.devengado.devoluciones)} devueltos` }
+              : {})}
+          />
+          <Tarjeta
+            titulo="Se causó"
+            monto={totales.devengado.egresos}
+            nota="compras a proveedores"
+          />
           <Tarjeta titulo="Margen" monto={totales.devengado.resultado} destacado />
         </div>
       </div>
@@ -156,15 +174,19 @@ function Tarjeta({
   titulo,
   monto,
   destacado,
+  nota,
 }: {
   titulo: string
   monto: string
   destacado?: boolean
+  /** De qué está hecho el número. Va debajo, en letra chica. */
+  nota?: string
 }) {
   return (
     <div className="aq-tarjeta grid gap-1 p-4">
       <p className="aq-micro text-tenue">{titulo}</p>
       <Cifra tamano={destacado ? 'grande' : 'cuerpo'}>{pesos(monto)}</Cifra>
+      {nota ? <p className="text-[12.5px] text-tenue">{nota}</p> : null}
     </div>
   )
 }

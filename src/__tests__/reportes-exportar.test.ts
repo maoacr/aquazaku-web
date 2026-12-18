@@ -16,6 +16,7 @@ const movimiento = (extra: Partial<MovimientoDePlata> = {}): MovimientoDePlata =
   medioDePago: 'efectivo',
   /* De contado: se facturó y la plata entró en el mismo acto — RN-GAS-21. */
   bases: ['devengo', 'caja'],
+  renglonDeDevengo: 'ingresos',
   documentoId: 'abc-123',
   detalle: null,
   ...extra,
@@ -31,7 +32,13 @@ const extracto = (movimientos: MovimientoDePlata[]): Extracto => ({
     cuando el contrato se partió en dos bases.
   */
   totales: {
-    devengado: { ingresos: '0.00', egresos: '0.00', resultado: '0.00', aCredito: '0.00' },
+    devengado: {
+      ingresos: '0.00',
+      egresos: '0.00',
+      resultado: '0.00',
+      aCredito: '0.00',
+      devoluciones: '0.00',
+    },
     caja: {
       entradas: '0.00',
       salidas: '0.00',

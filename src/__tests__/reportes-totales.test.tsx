@@ -33,6 +33,8 @@ const extracto: Extracto = {
       egresos: '35000.00',
       resultado: '85000.00',
       aCredito: '100000.00',
+      /* 8.000 devueltos, ya restados de los 120.000 facturados — RN-CON-11. */
+      devoluciones: '8000.00',
     },
     /* Entraron 22.000: los 20.000 de contado más un abono viejo de 2.000. */
     caja: {
@@ -85,6 +87,39 @@ describe('las dos bases se muestran aparte', () => {
    * sobre el mismo conjunto de filas, así que nunca pudo encenderse. Un guardia
    * que no puede fallar ocupa el lugar del que sí haría falta — RN-CON-03.
    */
+  /*
+   * ── El total más chico dice por qué — RN-CON-11 ───────────────────────────
+   *
+   * «Se facturó» viene neto de devoluciones, así que no coincide con la suma
+   * de las ventas de la tabla. Sin la nota, esa diferencia se lee como un error
+   * del reporte.
+   */
+  it('lo facturado explica cuánto se devolvió', () => {
+    render(<Totales extracto={extracto} />)
+
+    expect(bloqueDe('Se facturó')).toHaveTextContent('neto de $ 8.000 devueltos')
+  })
+
+  it('sin devoluciones, la tarjeta no inventa una nota', () => {
+    const sinDevoluciones = {
+      ...extracto,
+      totales: {
+        ...extracto.totales,
+        devengado: { ...extracto.totales.devengado, devoluciones: '0.00' },
+      },
+    }
+
+    render(<Totales extracto={sinDevoluciones} />)
+
+    expect(screen.queryByText(/devueltos/)).not.toBeInTheDocument()
+  })
+
+  it('lo causado dice de qué está hecho', () => {
+    render(<Totales extracto={extracto} />)
+
+    expect(bloqueDe('Se causó')).toHaveTextContent('compras a proveedores')
+  })
+
   it('no queda ningún aviso de descuadre que no pueda encenderse', () => {
     render(<Totales extracto={extracto} />)
 

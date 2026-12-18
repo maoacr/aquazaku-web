@@ -26,12 +26,18 @@ export function TablaMensual({ meses }: { meses: Mes[] }) {
                 {NOMBRE[t]}
               </th>
             ))}
-            <th className="aq-micro py-2 pr-4 text-right text-tenue">Neto</th>
+            {/*
+              Dice «de caja» porque el número es `caja.neto`: la plata que se
+              movió, no el margen. Un encabezado que dijera «Neto» a secas
+              volvería a mezclar las dos bases en la cabeza de quien lo lee.
+            */}
+            <th className="aq-micro py-2 pr-4 text-right text-tenue">Neto de caja</th>
           </tr>
         </thead>
         <tbody>
           {meses.map((m) => {
-            const vacio = m.totales.entradas === '0.00' && m.totales.salidas === '0.00'
+            const vacio =
+              m.totales.devengado.ingresos === '0.00' && m.totales.caja.entradas === '0.00'
 
             return (
               <tr key={m.mes} className="border-b border-sutil/50">
@@ -64,7 +70,7 @@ export function TablaMensual({ meses }: { meses: Mes[] }) {
                       sin movimientos
                     </span>
                   ) : (
-                    <span className="text-principal">{m.totales.neto}</span>
+                    <span className="text-principal">{m.totales.caja.neto}</span>
                   )}
                 </td>
               </tr>

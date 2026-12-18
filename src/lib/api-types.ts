@@ -761,6 +761,14 @@ export interface MovimientoDePlata {
   /** `+1` entra plata, `−1` sale. */
   signo: 1 | -1
   medioDePago: 'efectivo' | 'transferencia' | 'credito' | null
+  /**
+   * A qué bases contables aporta este hecho — RN-GAS-21.
+   *
+   * Una venta de contado trae las dos: se facturó y la plata entró en el mismo
+   * acto. Una venta a crédito trae solo `devengo`, y su cobro —otro día— solo
+   * `caja`. Es lo que evita contar esa plata dos veces.
+   */
+  bases: ('devengo' | 'caja')[]
   documentoId: string
   detalle: string | null
 }
@@ -769,13 +777,32 @@ export interface Extracto {
   desde: string
   hasta: string
   movimientos: MovimientoDePlata[]
+  /**
+   * Dos juegos de totales, uno por base — RN-GAS-21, RN-CON-03.
+   *
+   * Antes era uno solo con `entradas`/`salidas`/`neto`, y mezclaba las dos
+   * bases: las ventas sumaban como entrada y los cobros también, así que una
+   * venta a crédito y su cobro contaban doble. El tablero mostraba un «Neto del
+   * período» inflado un 23 % (medido, nov-2026).
+   */
   totales: {
-    entradas: string
-    salidas: string
-    neto: string
-    porMedioDePago: { efectivo: string; transferencia: string; credito: string }
-    /** RN-CON-03: `false` si la descomposición no suma al total. */
-    cuadra: boolean
+    /** Lo facturado y lo causado. No es plata disponible. */
+    devengado: {
+      ingresos: string
+      egresos: string
+      /** `ingresos − egresos`. Margen del período. */
+      resultado: string
+      /** De los ingresos, cuánto se pactó a crédito y todavía no entró. */
+      aCredito: string
+    }
+    /** La plata que se movió de verdad. */
+    caja: {
+      entradas: string
+      salidas: string
+      neto: string
+      /** El crédito no está: no es una forma de que entre plata. */
+      porMedioDePago: { efectivo: string; transferencia: string }
+    }
   }
 }
 

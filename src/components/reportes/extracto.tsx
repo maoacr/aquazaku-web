@@ -1,4 +1,4 @@
-import { AlertTriangle, CalendarSearch } from 'lucide-react'
+import { CalendarSearch } from 'lucide-react'
 import { Cifra } from '@/components/stock/cifra'
 import { Vacio } from '@/components/ui/vacio'
 import type { Extracto, MovimientoDePlata } from '@/lib/api-types'
@@ -84,53 +84,64 @@ function Fila({ movimiento: m, columnas }: { movimiento: MovimientoDePlata; colu
 }
 
 /**
- * Los totales — RN-CON-03.
+ * Los totales — RN-CON-03, RN-GAS-21.
  *
- * ── El cuadre se muestra, no se asume ──────────────────────────────────────
+ * ── Dos bases, dos juegos de totales ───────────────────────────────────────
  *
- * Las entradas se descomponen por medio de pago y la suma se verifica. Si no
- * cierra, el reporte **lo dice en la cara** en vez de mostrar un número que
- * parece bien.
+ * Lo facturado y la plata que se movió son preguntas distintas y acá se
+ * muestran aparte. Mezclarlas era el defecto: la venta a crédito sumaba como
+ * entrada el día que se facturó, y su cobro sumaba otra vez el día que entró.
  *
- * Es el mismo criterio que la ley de conservación de botellones: un descuadre
- * que nadie ve se descubre meses después, cuando ya no se puede reconstruir.
+ * ── Y ya no hay aviso de descuadre ─────────────────────────────────────────
+ *
+ * Había uno, rojo, atado a un booleano `cuadra` del servidor. Ese booleano
+ * comparaba dos cifras calculadas sobre el mismo conjunto de filas, así que
+ * nunca pudo dar `false` — un aviso que no puede encenderse es peor que
+ * ninguno, porque ocupa el lugar del que sí haría falta. El cuadre de verdad es
+ * contra el libro de dinero, plata contra plata, y no vive en esta pantalla.
  */
 export function Totales({ extracto }: { extracto: Extracto }) {
   const { totales } = extracto
 
   return (
     <div className="grid gap-4">
-      {totales.cuadra ? null : (
-        <div className="flex items-start gap-3 rounded-lg border border-alerta/40 bg-alerta/5 p-4">
-          <AlertTriangle aria-hidden className="size-5 shrink-0 text-alerta" />
-          <div>
-            <p className="text-[15px] font-semibold text-principal">
-              Las entradas no cuadran con su descomposición
-            </p>
-            <p className="mt-1 text-[13px] text-secundario">
-              El total no coincide con la suma por medio de pago. Hay un movimiento que entra
-              plata sin decir cómo — conviene revisarlo antes de usar este reporte.
-            </p>
-          </div>
-        </div>
-      )}
+      {/*
+        ── Las dos bases, separadas — RN-GAS-21 ──────────────────────────────
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Tarjeta titulo="Entró" monto={totales.entradas} />
-        <Tarjeta titulo="Salió" monto={totales.salidas} />
-        <Tarjeta titulo="Neto" monto={totales.neto} destacado />
+        Arriba lo que se facturó, abajo la plata que se movió. Eran un solo
+        juego de tres tarjetas —«Entró», «Salió», «Neto»— que sumaba las dos
+        bases en el mismo número: la venta a crédito entraba como entrada y su
+        cobro también, así que la misma plata se contaba dos veces.
+      */}
+      <div className="grid gap-2">
+        <p className="aq-micro text-tenue">Lo facturado en el período</p>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Tarjeta titulo="Se facturó" monto={totales.devengado.ingresos} />
+          <Tarjeta titulo="Se causó" monto={totales.devengado.egresos} />
+          <Tarjeta titulo="Margen" monto={totales.devengado.resultado} destacado />
+        </div>
+      </div>
+
+      <div className="grid gap-2">
+        <p className="aq-micro text-tenue">La plata que se movió</p>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Tarjeta titulo="Entró" monto={totales.caja.entradas} />
+          <Tarjeta titulo="Salió" monto={totales.caja.salidas} />
+          <Tarjeta titulo="Neto de caja" monto={totales.caja.neto} destacado />
+        </div>
       </div>
 
       <div className="aq-tarjeta grid gap-2 p-4">
-        <p className="aq-micro text-tenue">Las entradas, por medio de pago</p>
+        <p className="aq-micro text-tenue">Cómo entró la plata</p>
         <dl className="grid gap-1 sm:grid-cols-3">
-          <Renglon etiqueta="Efectivo" monto={totales.porMedioDePago.efectivo} />
-          <Renglon etiqueta="Transferencia" monto={totales.porMedioDePago.transferencia} />
+          <Renglon etiqueta="Efectivo" monto={totales.caja.porMedioDePago.efectivo} />
+          <Renglon etiqueta="Transferencia" monto={totales.caja.porMedioDePago.transferencia} />
           {/*
-            El crédito entra acá porque la VENTA a crédito es un ingreso del día
-            que se vendió. El cobro es otro movimiento, otro día — RN-CON-04.
+            El crédito ya no está entre los medios de entrada: una venta a
+            crédito no hace entrar plata, la promete. Va aparte, y dice de qué
+            total sale — de lo facturado, no de lo que entró.
           */}
-          <Renglon etiqueta="Crédito" monto={totales.porMedioDePago.credito} />
+          <Renglon etiqueta="Falta cobrar de lo facturado" monto={totales.devengado.aCredito} />
         </dl>
       </div>
     </div>

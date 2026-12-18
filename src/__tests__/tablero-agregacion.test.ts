@@ -19,6 +19,7 @@ function mov(sobrescribe: Partial<MovimientoDePlata> = {}): MovimientoDePlata {
     monto: '100000.00',
     signo: 1,
     medioDePago: 'efectivo',
+    bases: ['devengo', 'caja'],
     documentoId: 'id',
     detalle: null,
     ...sobrescribe,

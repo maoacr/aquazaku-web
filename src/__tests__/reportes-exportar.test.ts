@@ -14,6 +14,8 @@ const movimiento = (extra: Partial<MovimientoDePlata> = {}): MovimientoDePlata =
   monto: '80000.00',
   signo: 1,
   medioDePago: 'efectivo',
+  /* De contado: se facturó y la plata entró en el mismo acto — RN-GAS-21. */
+  bases: ['devengo', 'caja'],
   documentoId: 'abc-123',
   detalle: null,
   ...extra,
@@ -23,12 +25,19 @@ const extracto = (movimientos: MovimientoDePlata[]): Extracto => ({
   desde: '2026-08-01',
   hasta: '2026-08-31',
   movimientos,
+  /*
+    En cero porque este archivo prueba el CSV de los movimientos, no los
+    totales. Que el tipo los exija igual es lo que hizo aparecer este mock
+    cuando el contrato se partió en dos bases.
+  */
   totales: {
-    entradas: '0.00',
-    salidas: '0.00',
-    neto: '0.00',
-    porMedioDePago: { efectivo: '0.00', transferencia: '0.00', credito: '0.00' },
-    cuadra: true,
+    devengado: { ingresos: '0.00', egresos: '0.00', resultado: '0.00', aCredito: '0.00' },
+    caja: {
+      entradas: '0.00',
+      salidas: '0.00',
+      neto: '0.00',
+      porMedioDePago: { efectivo: '0.00', transferencia: '0.00' },
+    },
   },
 })
 

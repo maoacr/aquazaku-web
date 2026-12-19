@@ -8,27 +8,40 @@ import { Modal } from '@/components/ui/modal'
 import type { CuentaConSaldo, Producto, ResumenDeStock, VentaDelListado } from '@/lib/api-types'
 import type { EstadoDeFormulario } from '@/lib/formulario'
 import { useAvisoDeExito, useLimpiezaAlRegistrar } from '@/lib/formulario-cliente'
+import { DevolverLaVenta } from './devolver-la-venta'
 import { Mostrador, correccionDesde } from './mostrador'
 
 const INICIAL: EstadoDeFormulario = {}
 
 /**
- * Corregir o anular una venta — RN-VEN-16 y RN-VEN-08.
+ * Corregir, devolver o anular una venta — RN-VEN-16, RN-VEN-10 y RN-VEN-08.
  *
- * ── Las dos juntas, porque la pregunta es una sola ──────────────────────────
+ * ── Las tres juntas, porque la pregunta es una sola ─────────────────────────
  *
- * Quien mira una venta que está mal se hace una pregunta: «¿esto no debió
- * existir, o quedó mal escrito?». Son las dos únicas salidas que la venta
- * tiene, y ponerlas en dos lugares distintos de la pantalla obligaría a saber
- * la respuesta antes de encontrar el botón.
+ * Quien mira una venta que hay que arreglar se hace una pregunta con tres
+ * respuestas: «quedó mal escrito» (corregir), «el cliente trajo parte de
+ * vuelta» (devolver) o «esto no debió existir» (anular). Son las tres únicas
+ * salidas que la venta tiene, y ponerlas en tres lugares distintos de la
+ * pantalla obligaría a saber la respuesta antes de encontrar el botón.
  *
- * ── Por qué «Corregir» va primero y en secundario ───────────────────────────
+ * Devolver no es un caso de las otras dos: la venta ocurrió y sigue valiendo, y
+ * lo que cambia es que volvió producto — puede volver más de una vez, y cada
+ * vez por una cantidad.
+ *
+ * ── Por qué las tres van en secundario ──────────────────────────────────────
  *
  * Corregir es lo que se necesita casi siempre —un tipeo, el cliente equivocado—
- * y anular es lo excepcional. Pero ninguna de las dos es una acción de todos los
- * días sobre esta lista, así que las dos van en peso secundario: un botón
+ * y anular es lo excepcional. Pero ninguna de las tres es una acción de todos
+ * los días sobre esta lista, así que las tres van en peso secundario: un botón
  * primario acá competiría con «Cobrar», que sí es lo que la pantalla viene a
  * hacer.
+ *
+ * ── Dónde vive cada formulario ──────────────────────────────────────────────
+ *
+ * El de la anulación está acá abajo: son dos campos. El de la corrección es el
+ * mostrador entero, precargado. El de la devolución vive en
+ * `devolver-la-venta.tsx` porque necesita lo que la fila de la lista NO trae:
+ * el `id` de cada línea y cuánto ya volvió de cada una.
  */
 export function AccionesDeVenta({
   venta,
@@ -49,25 +62,33 @@ export function AccionesDeVenta({
   const [anulando, setAnulando] = useState(false)
 
   /*
-   * Una venta que ya no está confirmada no se toca más: ni se corrige ni se
-   * anula. `api/` lo rechaza igual —y el trigger de la base también— pero
-   * mostrar botones que siempre fallan enseña a ignorar los errores.
-   *
-   * Un recargo por daño tampoco se corrige: no tiene productos que rehacer.
+   * Una venta que ya no está confirmada no se toca más: ni se corrige, ni se
+   * devuelve, ni se anula. `api/` lo rechaza igual —y el trigger de la base
+   * también— pero mostrar botones que siempre fallan enseña a ignorar los
+   * errores.
    */
   if (venta.estado !== 'confirmada') return null
 
   return (
     <div className="flex flex-wrap gap-2">
+      {/*
+        Un recargo por daño no tiene líneas —hay un trigger en la base que lo
+        impide—, así que no hay nada que rehacer ni nada que pueda volver.
+        Anular sí: el recargo se puede dejar sin efecto.
+      */}
       {venta.tipo === 'producto' ? (
-        <button
-          type="button"
-          onClick={() => setCorrigiendo(true)}
-          className="aq-boton aq-boton-secundario aq-boton-compacto"
-        >
-          <Pencil aria-hidden className="size-4" />
-          Corregir
-        </button>
+        <>
+          <button
+            type="button"
+            onClick={() => setCorrigiendo(true)}
+            className="aq-boton aq-boton-secundario aq-boton-compacto"
+          >
+            <Pencil aria-hidden className="size-4" />
+            Corregir
+          </button>
+
+          <DevolverLaVenta venta={venta} productos={productos} cuentas={cuentas} />
+        </>
       ) : null}
 
       <button

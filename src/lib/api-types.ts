@@ -539,6 +539,57 @@ export interface LineaDeVenta {
   precioManual: boolean
 }
 
+/** En qué estado volvió el producto — decide si se puede volver a vender. */
+export type EstadoDevuelto = 'sano' | 'danado' | 'vencido'
+
+/**
+ * Una devolución registrada — RN-VEN-10.
+ *
+ * Cuelga de una LÍNEA y no de la venta: de una misma venta puede volver
+ * producto más de una vez, y lo que limita cuánto es lo que esa línea vendió.
+ */
+export interface Devolucion {
+  id: string
+  ventaOrigenId: string
+  lineaId: string
+  cantidad: number
+  estadoProducto: EstadoDevuelto
+  motivo: string
+  /** Cuánto se le bajó de la deuda. `'0.00'` cuando la venta se cobró en el acto. */
+  montoAcreditado: string
+  registradoPor: string | null
+  createdAt: string
+}
+
+/**
+ * Lo que devuelve `GET /ventas/:id` — la venta de la lista, con detalle.
+ *
+ * Difiere de `VentaDelListado` en las líneas: la lista las AGRUPA por producto
+ * —`sum(cantidad)`, sin un id por fila— y acá vienen enteras, con su `id`, que
+ * es a lo que `POST /devoluciones` tiene que apuntar. A cambio no traen el
+ * nombre del producto: eso sale del catálogo, igual que en el mostrador.
+ *
+ * Y trae las devoluciones ya hechas, que es lo único que dice cuánto queda por
+ * devolver de cada línea.
+ */
+export interface VentaConDetalle extends Omit<VentaDelListado, 'lineas'> {
+  lineas: LineaDeVenta[]
+  devoluciones: Devolucion[]
+}
+
+/**
+ * Lo que devuelve `POST /devoluciones` — RN-VEN-10 y RN-GAS-22.
+ *
+ * Las dos consecuencias, no solo el hecho: cuánto se le bajó de la deuda y si
+ * el producto quedó vendible. Un «sano» vuelve al lote; un «dañado» vuelve y
+ * sale como descarte, y esa diferencia es la que después explica el inventario.
+ */
+export interface ResultadoDeDevolucion {
+  devolucion: Devolucion
+  montoAcreditado: string
+  volvioAlStock: boolean
+}
+
 /**
  * Lo que devuelve `POST /ventas/:id/correccion` — RN-VEN-16.
  *

@@ -2,8 +2,14 @@
 
 import { revalidatePath } from 'next/cache'
 import { hoyEnLaPlanta } from '@/lib/hora-de-la-planta'
-import { apiServerFetchRaw } from '@/lib/api-server'
-import type { ResultadoDeCorreccion, ResultadoDeVenta } from '@/lib/api-types'
+import { apiServerFetch, apiServerFetchRaw } from '@/lib/api-server'
+import type {
+  ResultadoDeCorreccion,
+  ResultadoDeDevolucion,
+  ResultadoDeVenta,
+  VentaConDetalle,
+} from '@/lib/api-types'
+import { pesos } from '@/lib/plata'
 import { cuerpoDeError } from '@/lib/form-errors'
 import { type EstadoDeFormulario, exito } from '@/lib/formulario'
 
@@ -374,6 +380,98 @@ export async function anularVentaAction(
   revalidatePath('/modulos/seguimientos')
 
   return exito('Venta anulada. El producto volvió a su lote.')
+}
+
+/**
+ * La venta que se va a devolver, con sus líneas y lo ya devuelto.
+ *
+ * ── Por qué hace falta pedirla, teniendo la fila ────────────────────────────
+ *
+ * La lista agrupa las líneas por producto para poder decir «3 × botellón de 20
+ * L» en una sola línea, y al agrupar pierde el `id` de cada fila. `POST
+ * /devoluciones` apunta a UNA línea concreta, así que ese id no es un detalle
+ * que se pueda derivar: hay que ir a buscarlo.
+ *
+ * Y con él vienen las devoluciones ya hechas, que es lo único que dice cuánto
+ * queda por devolver. Sin eso el formulario ofrecería devolver las 5 pacas de
+ * una línea de la que ya volvieron 4, y el tope lo pondría `api/` con un 422.
+ *
+ * Se pide al abrir el modal y no con la lista: treinta filas traerían treinta
+ * ventas con su detalle para que alguien devuelva una.
+ */
+export async function ventaParaDevolverAction(ventaId: string): Promise<VentaConDetalle> {
+  return apiServerFetch<VentaConDetalle>(`/ventas/${ventaId}`)
+}
+
+/**
+ * Registrar una devolución — RN-VEN-10 y RN-GAS-22.
+ *
+ * ── Devolver no es anular ───────────────────────────────────────────────────
+ *
+ * La anulación cancela la venta entera; la devolución no cancela nada: la venta
+ * ocurrió y después volvió PARTE del producto. Por eso apunta a una línea y
+ * lleva una cantidad, y por eso se puede repetir sobre la misma venta.
+ *
+ * ── La cuenta se OMITE, no viaja vacía ──────────────────────────────────────
+ *
+ * `cuentaId` dice de dónde sale la plata que se le devuelve al cliente, y hace
+ * falta solo si la venta cobró en el acto. A crédito no entró plata: lo que
+ * corresponde es bajarle la deuda, y eso lo hace `api/` solo. Mandar `''` en
+ * ese caso devolvería un 400 de forma —Zod lo valida como uuid— en vez del
+ * mensaje que explica qué falta, y mandar una cuenta de verdad en una venta a
+ * crédito devolvería `CUENTA_SIN_PAGO`: un rechazo que quien atiende no puede
+ * explicar, porque él no eligió ninguna cuenta.
+ *
+ * La condición vive acá, en el único lugar donde el `FormData` se vuelve JSON,
+ * igual que `cuentaDelCobro` del lado del ingreso.
+ */
+export async function registrarDevolucionAction(
+  _previo: EstadoDeFormulario,
+  formData: FormData,
+): Promise<EstadoDeFormulario> {
+  const cuentaId = String(formData.get('cuentaId') ?? '').trim()
+
+  const res = await apiServerFetchRaw('/devoluciones', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      lineaId: String(formData.get('lineaId') ?? ''),
+      /* Número, no el string del `FormData`: el esquema lo valida como entero. */
+      cantidad: Number(formData.get('cantidad') ?? 0),
+      estadoProducto: String(formData.get('estadoProducto') ?? 'sano'),
+      motivo: String(formData.get('motivo') ?? '').trim(),
+      ...(cuentaId && { cuentaId }),
+    }),
+  })
+
+  if (!res.ok) return { error: await mensajeDeError(res, 'No pudimos registrar la devolución.') }
+
+  const { montoAcreditado, volvioAlStock } = (await res.json()) as ResultadoDeDevolucion
+
+  revalidatePath(RUTA)
+  /* El producto volvió al lote —sano o no: el descarte sale después, de ahí. */
+  revalidatePath('/modulos/stock')
+  /*
+   * La plata que vuelve sale de una cuenta — RN-GAS-22. Sin esto, el saldo de
+   * la caja menor se sigue mostrando como estaba antes del reembolso.
+   */
+  revalidatePath('/modulos/gastos')
+  /* Lo devuelto resta de lo facturado — RN-CON-11. */
+  revalidatePath('/modulos/reportes')
+  /* A crédito, la deuda del cliente baja sola: la ficha la muestra. */
+  revalidatePath('/modulos/clientes', 'layout')
+  /* El tablero del home muestra lo vendido del día, ya neto de devoluciones. */
+  revalidatePath('/')
+
+  const deuda = Number(montoAcreditado)
+
+  return exito(
+    'Devolución registrada. ' +
+      (volvioAlStock
+        ? 'El producto volvió a su lote y se puede volver a vender.'
+        : 'El producto volvió a su lote y salió como descarte.') +
+      (deuda > 0 ? ` Se le bajaron ${pesos(montoAcreditado)} de la deuda.` : ''),
+  )
 }
 
 export async function registrarCobroAction(

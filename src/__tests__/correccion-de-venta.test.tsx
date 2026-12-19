@@ -15,6 +15,10 @@ vi.mock('@/app/(app)/modulos/ventas/actions', () => ({
   registrarVentaAction: vi.fn(async () => ({})),
   corregirVentaAction: vi.fn(async () => ({})),
   anularVentaAction: vi.fn(async () => ({})),
+  /* La fila trae un tercer botón desde RN-VEN-10, y su formulario cuelga de
+   * estas dos. No se abre en este archivo, pero el import sí ocurre. */
+  ventaParaDevolverAction: vi.fn(),
+  registrarDevolucionAction: vi.fn(async () => ({})),
 }))
 
 /*
@@ -243,7 +247,15 @@ describe('el modal abre con la venta adentro', () => {
 
     await usuario.click(screen.getByRole('button', { name: 'Corregir' }))
 
-    const dialogo = within(container.querySelector('dialog') as HTMLElement)
+    /*
+     * El diálogo SE NOMBRA. La fila monta tres modales —corregir, devolver y
+     * anular— y `querySelector('dialog')` devolvía el primero del DOM: con el
+     * botón de devolución en el medio, este test empezó a mirar el diálogo
+     * equivocado y a fallar por un cliente que sí estaba.
+     */
+    const dialogo = within(
+      container.querySelector('dialog[aria-label="Corregir la venta"]') as HTMLElement,
+    )
     expect(dialogo.getByText('CC 79.123.456')).toBeInTheDocument()
     expect(
       (container.querySelector('input[name="clienteId"]') as HTMLInputElement).value,

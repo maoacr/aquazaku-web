@@ -52,6 +52,38 @@ export function useLimpiezaAlRegistrar(token: string | undefined, limpiar: () =>
 }
 
 /**
+ * Cierra el modal que contiene al formulario, una vez por éxito.
+ *
+ * ── Por qué NO es `useLimpiezaAlRegistrar` ──────────────────────────────────
+ *
+ * Ese ajusta estado del **propio** componente durante el render, que es el
+ * patrón de React para un valor derivado. `cerrar` no es eso: es un `setState`
+ * del PADRE, y hacerlo mientras se renderiza el hijo React lo prohíbe —
+ * «Cannot update a component while rendering a different component».
+ *
+ * Y engaña, porque el cierre *parece* derivado del token. Lo peor es cómo
+ * falla: el aviso sale por consola, el render igual termina y el test del
+ * componente aislado pasa. Se ve en el navegador, no en la suite.
+ *
+ * Cerrar un modal ajeno es un efecto externo, igual que disparar el toast —
+ * por eso los dos hooks de este archivo que usan `useEffect` son justo esos.
+ *
+ * El `ref` lo ancla al token para no repetirse. Con error no hay token: el
+ * modal se queda abierto y conserva lo escrito, que es cuando más duele
+ * perderlo.
+ */
+export function useCierreAlRegistrar(token: string | undefined, cerrar: () => void): void {
+  const ultimoCerrado = useRef<string | undefined>(undefined)
+
+  useEffect(() => {
+    if (!token || token === ultimoCerrado.current) return
+
+    ultimoCerrado.current = token
+    cerrar()
+  }, [token, cerrar])
+}
+
+/**
  * El `key` que limpia un campo NO controlado al registrar.
  *
  * Se DERIVA del token, sin efecto: cambiar el `key` remonta el campo.

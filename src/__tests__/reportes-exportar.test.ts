@@ -14,6 +14,8 @@ const movimiento = (extra: Partial<MovimientoDePlata> = {}): MovimientoDePlata =
   monto: '80000.00',
   signo: 1,
   medioDePago: 'efectivo',
+  /* Una venta es su propio origen: el campo lo llena solo la devolución. */
+  medioDePagoDeOrigen: null,
   /* De contado: se facturó y la plata entró en el mismo acto — RN-GAS-21. */
   bases: ['devengo', 'caja'],
   renglonDeDevengo: 'ingresos',

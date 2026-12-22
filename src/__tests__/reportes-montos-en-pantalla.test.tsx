@@ -35,6 +35,7 @@ const movimiento = (extra: Partial<MovimientoDePlata> = {}): MovimientoDePlata =
   monto: '10564500.00',
   signo: 1,
   medioDePago: 'efectivo',
+  medioDePagoDeOrigen: null,
   bases: ['devengo', 'caja'],
   renglonDeDevengo: 'ingresos',
   documentoId: 'abc-123',

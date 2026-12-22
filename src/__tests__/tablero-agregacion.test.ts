@@ -22,13 +22,51 @@ import { cubetas, periodoAnterior, totalesDelPeriodo, variacion } from '@/lib/ta
  */
 const PERFIL: Record<
   MovimientoDePlata['tipo'],
-  Pick<MovimientoDePlata, 'signo' | 'bases' | 'renglonDeDevengo' | 'medioDePago'>
+  Pick<
+    MovimientoDePlata,
+    'signo' | 'bases' | 'renglonDeDevengo' | 'medioDePago' | 'medioDePagoDeOrigen'
+  >
 > = {
-  venta: { signo: 1, bases: ['devengo', 'caja'], renglonDeDevengo: 'ingresos', medioDePago: 'efectivo' },
-  recargo: { signo: 1, bases: ['devengo', 'caja'], renglonDeDevengo: 'ingresos', medioDePago: 'efectivo' },
-  cobro: { signo: 1, bases: ['caja'], renglonDeDevengo: null, medioDePago: 'efectivo' },
-  devolucion: { signo: -1, bases: ['devengo'], renglonDeDevengo: 'ingresos', medioDePago: null },
-  compra: { signo: -1, bases: ['devengo', 'caja'], renglonDeDevengo: 'egresos', medioDePago: 'efectivo' },
+  venta: {
+    signo: 1,
+    bases: ['devengo', 'caja'],
+    renglonDeDevengo: 'ingresos',
+    medioDePago: 'efectivo',
+    medioDePagoDeOrigen: null,
+  },
+  recargo: {
+    signo: 1,
+    bases: ['devengo', 'caja'],
+    renglonDeDevengo: 'ingresos',
+    medioDePago: 'efectivo',
+    medioDePagoDeOrigen: null,
+  },
+  cobro: {
+    signo: 1,
+    bases: ['caja'],
+    renglonDeDevengo: null,
+    medioDePago: 'efectivo',
+    medioDePagoDeOrigen: null,
+  },
+  devolucion: {
+    signo: -1,
+    bases: ['devengo'],
+    renglonDeDevengo: 'ingresos',
+    medioDePago: null,
+    /*
+     * Lo que volvió salió de una venta de contado — RN-CON-11. No es `null`:
+     * `api/` saca este dato de la venta que la originó, y `medio_de_pago` es
+     * `NOT NULL` en `ventas`, así que una devolución sin origen no existe.
+     */
+    medioDePagoDeOrigen: 'efectivo',
+  },
+  compra: {
+    signo: -1,
+    bases: ['devengo', 'caja'],
+    renglonDeDevengo: 'egresos',
+    medioDePago: 'efectivo',
+    medioDePagoDeOrigen: null,
+  },
 }
 
 function mov(sobrescribe: Partial<MovimientoDePlata> = {}): MovimientoDePlata {

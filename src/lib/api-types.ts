@@ -813,6 +813,14 @@ export interface MovimientoDePlata {
   signo: 1 | -1
   medioDePago: 'efectivo' | 'transferencia' | 'credito' | null
   /**
+   * El medio de pago de la venta que ORIGINÓ el movimiento — RN-CON-11.
+   *
+   * Solo la devolución lo trae: el suyo propio es `null` porque no mueve caja,
+   * y este campo es el que dice si lo que volvió se había pactado a crédito.
+   * Es lo que le permite a `api/` bajar `devengado.aCredito`.
+   */
+  medioDePagoDeOrigen: 'efectivo' | 'transferencia' | 'credito' | null
+  /**
    * A qué bases contables aporta este hecho — RN-GAS-21.
    *
    * Una venta de contado trae las dos: se facturó y la plata entró en el mismo
